@@ -52,15 +52,6 @@ $turnos = [
     </form>
 </header>
 
-<?php foreach (['mensaje' => ['success', 'check-circle-fill'], 'error' => ['danger', 'exclamation-triangle-fill']] as $clave => [$color, $icono]):
-    if (!empty($_GET[$clave])): ?>
-        <div class="alert alert-<?= $color ?> alert-dismissible fade show rounded-3 shadow-sm" role="alert">
-            <i class="bi bi-<?= $icono ?> me-2"></i><?= htmlspecialchars($_GET[$clave]) ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    <?php endif;
-endforeach; ?>
-
 <?php $puede_agendar = tienePermiso('add_date'); ?>
 <div class="row g-4">
     <!-- Bloques visuales de disponibilidad basados en tabla cita -->

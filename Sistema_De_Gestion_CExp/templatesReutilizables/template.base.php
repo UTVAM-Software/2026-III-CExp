@@ -33,6 +33,15 @@ if (!defined('EN_PLANTILLA_BASE')) {
             <?php include_once __DIR__ . '/sidebar.php'; ?>
 
             <main class="col-9 col-lg-10 p-4" style="background-color: #f4f7fe;">
+                <?php foreach (['mensaje' => ['success', 'check-circle-fill'], 'error' => ['danger', 'exclamation-triangle-fill']] as $clave => [$color, $icono]):
+                    if (!empty($_GET[$clave])): ?>
+                        <div class="alert alert-<?= $color ?> alert-dismissible fade show rounded-3 position-fixed top-0 end-0 m-4 shadow-lg fs-6 py-3 ps-4 pe-5 fw-medium"
+                             role="alert" style="z-index: 1080; min-width: 360px; max-width: 460px;">
+                            <i class="bi bi-<?= $icono ?> me-2"></i><?= htmlspecialchars($_GET[$clave]) ?>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                        </div>
+                    <?php endif;
+                endforeach; ?>
                 <?php
                 if (!empty($vista) && file_exists($vista)) {
                     require $vista;
@@ -46,10 +55,9 @@ if (!defined('EN_PLANTILLA_BASE')) {
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-     <script src="../assets/js/app.js?v=<?= @filemtime(__DIR__ . '/../assets/js/app.js') ?: '1' ?>"></script>
-    <?php if (!empty($script_adicional)): ?>
-        <script src="<?= htmlspecialchars($script_adicional) ?>?v=<?= @filemtime(__DIR__ . '/' . $script_adicional) ?: '1' ?>"></script>
-    <?php endif; ?>
+    <?php foreach (array_filter(['../assets/js/app.js', $script_adicional ?? '']) as $src_js): ?>
+        <script src="<?= htmlspecialchars($src_js) ?>?v=<?= @filemtime(__DIR__ . '/' . $src_js) ?: '1' ?>"></script>
+    <?php endforeach; ?>
 </body>
 
 </html>

@@ -10,12 +10,7 @@ function crearModeloPaciente()
 
 function redirigirPaciente($destino = '../views/pacientes.php', $tipo = '', $texto = '')
 {
-    if ($tipo !== '' && $texto !== '') {
-        $sep = strpos($destino, '?') !== false ? '&' : '?';
-        $destino .= "{$sep}{$tipo}=" . urlencode($texto);
-    }
-    header("Location: {$destino}");
-    exit();
+    redirigir($destino, $tipo, $texto);
 }
 
 function obtenerDatosPacientes($buscar = '', $id_medico = 0, $alergia = '')

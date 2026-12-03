@@ -46,4 +46,24 @@ function verificarCsrf()
         exit('Solicitud no válida. Recarga la página e inténtalo de nuevo.');
     }
 }
+
+function redirigir($destino, $tipo = '', $texto = '')
+{
+    if ($tipo !== '' && $texto !== '') {
+        $sep = strpos($destino, '?') !== false ? '&' : '?';
+        $destino .= "{$sep}{$tipo}=" . urlencode($texto);
+    }
+    header("Location: {$destino}");
+    exit();
+}
+
+function obtenerFechaHoraPost()
+{
+    $fecha_solo = trim($_POST['fecha_solo'] ?? '');
+    $hora_solo  = trim($_POST['hora_solo'] ?? '');
+    $raw = ($fecha_solo !== '' && $hora_solo !== '')
+        ? "{$fecha_solo} {$hora_solo}:00"
+        : trim($_POST['fecha'] ?? '');
+    return str_replace('T', ' ', $raw);
+}
 ?>

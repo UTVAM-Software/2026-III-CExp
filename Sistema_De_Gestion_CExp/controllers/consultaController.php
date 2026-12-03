@@ -12,12 +12,10 @@ function obtenerModelosConsulta()
 
 function redirigirConsulta($id_paciente = 0, $tipo = '', $texto = '')
 {
-    $url = '../views/consultas.php';
-    if ($tipo !== '' && $texto !== '') {
-        $url .= '?id_paciente=' . (int)$id_paciente . "&{$tipo}=" . urlencode($texto);
-    }
-    header("Location: {$url}");
-    exit();
+    $destino = ($tipo !== '' && $texto !== '')
+        ? '../views/consultas.php?id_paciente=' . (int)$id_paciente
+        : '../views/consultas.php';
+    redirigir($destino, $tipo, $texto);
 }
 
 function obtenerDatosConsultas($id_paciente = 0, $id_cita = 0)
@@ -70,11 +68,7 @@ if (basename($_SERVER['PHP_SELF']) === 'consultaController.php') {
         requerirPermiso('add_consultation', '../views/consultas.php');
         requerirPermiso('add_prescription', '../views/consultas.php');
 
-        $fecha_solo  = trim($_POST['fecha_solo'] ?? '');
-        $hora_solo   = trim($_POST['hora_solo'] ?? '');
-        $fecha_raw   = ($fecha_solo !== '' && $hora_solo !== '')
-            ? "{$fecha_solo} {$hora_solo}:00"
-            : trim($_POST['fecha'] ?? '');
+        $fecha       = obtenerFechaHoraPost();
         $id_paciente = (int)($_POST['id_paciente'] ?? 0);
 
         $limites_signos = [
@@ -105,7 +99,7 @@ if (basename($_SERVER['PHP_SELF']) === 'consultaController.php') {
         $datos = [
             'id_paciente'             => $id_paciente,
             'id_cita'                 => (int)($_POST['id_cita'] ?? 0),
-            'fecha'                   => str_replace('T', ' ', $fecha_raw),
+            'fecha'                   => $fecha,
             'temperatura'             => $signos_validados['temperatura'],
             'saturacion_oxigeno'      => $signos_validados['saturacion_oxigeno'],
             'frecuencia_respiratoria' => $signos_validados['frecuencia_respiratoria'],
@@ -139,7 +133,7 @@ if (basename($_SERVER['PHP_SELF']) === 'consultaController.php') {
             $medicamentos[] = $med;
         }
 
-        if ($datos['id_paciente'] <= 0 || $fecha_raw === '' || strtotime($datos['fecha']) === false || empty($medicamentos)) {
+        if ($datos['id_paciente'] <= 0 || $fecha === '' || strtotime($datos['fecha']) === false || empty($medicamentos)) {
             redirigirConsulta($datos['id_paciente'], 'error', 'Completa los datos de la consulta, diagnóstico y al menos un medicamento.');
         }
 

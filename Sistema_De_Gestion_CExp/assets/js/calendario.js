@@ -203,45 +203,4 @@ document.addEventListener('DOMContentLoaded', function () {
 
     [filtroMedico, filtroEstado, filtroFecha].forEach(el => el?.addEventListener('change', aplicarFiltros));
     ['input', 'search'].forEach(evt => filtroPaciente?.addEventListener(evt, aplicarFiltros));
-
-    // Modal Crear / Editar Cita
-    document.getElementById('modalCita')?.addEventListener('show.bs.modal', ({ relatedTarget: b }) => {
-        const esEdicion = Boolean(b?.dataset.id);
-        const d = esEdicion ? b.dataset : { id: '', paciente: '', fecha: '', estado: 'programada' };
-
-        [['id_cita', 'id'], ['id_paciente', 'paciente'], ['estado', 'estado']].forEach(([elId, key]) => {
-            const el = document.getElementById(elId);
-            if (el) el.value = d[key] || '';
-        });
-
-        const [fechaParte = '', horaParte = ''] = (d.fecha || '').split('T');
-        const fechaEl = document.getElementById('fecha_solo');
-        const horaEl = document.getElementById('hora_solo');
-
-        if (fechaEl) {
-            fechaEl.value = fechaParte;
-            if (!esEdicion && fechaEl.dataset.minManana) {
-                fechaEl.min = fechaEl.dataset.minManana;
-            } else {
-                fechaEl.removeAttribute('min');
-            }
-        }
-
-        if (horaEl) {
-            const hhmm = horaParte.slice(0, 5);
-            if (hhmm && !Array.from(horaEl.options).some(opt => opt.value === hhmm)) {
-                horaEl.add(new Option(`${hhmm} hrs`, hhmm));
-            }
-            horaEl.value = hhmm;
-        }
-    });
-
-    // Modal Confirmar Eliminación de Cita
-    document.getElementById('modalEliminarCita')?.addEventListener('show.bs.modal', ({ relatedTarget: b }) => {
-        if (!b?.dataset.id) return;
-        const nombreEl = document.getElementById('nombrePacienteEliminar');
-        const idEl = document.getElementById('idCitaEliminar');
-        if (nombreEl) nombreEl.textContent = b.dataset.paciente || '';
-        if (idEl) idEl.value = b.dataset.id;
-    });
 });
