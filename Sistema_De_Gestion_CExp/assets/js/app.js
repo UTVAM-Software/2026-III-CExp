@@ -172,9 +172,110 @@ class FiltroTabla {
 class AppConsultorio {
     iniciar() {
         new GestorModales().iniciar();
+        this.iniciarAlertasAutoCierre();
         this.iniciarAtajoPacienteConsulta();
+        this.iniciarValidacionEnVivo();
         this.iniciarSlotsAgenda();
         this.iniciarFiltrosTablas();
+    }
+
+    marcarEstadoCampo(el, msg) {
+        if (msg === null) {
+            el.classList.remove('is-invalid', 'is-valid');
+            return;
+        }
+        const fb = el.parentElement?.querySelector('.invalid-feedback');
+        el.classList.toggle('is-invalid', Boolean(msg));
+        el.classList.toggle('is-valid', !msg && el.value.trim() !== '');
+        if (fb) fb.textContent = msg;
+    }
+
+    iniciarValidacionEnVivo() {
+        const textoMin = (min, max = 0) => (el, blur) => {
+            const len = el.value.trim().length;
+            if (!len) return blur ? 'Campo obligatorio.' : '';
+            if (max && len > max) return `Máximo ${max} caracteres.`;
+            if (len < min) return blur ? `Mínimo ${min} caracteres.` : null;
+            return '';
+        };
+        const requerido = (msg) => (el, blur) => (!el.value && blur) ? msg : '';
+
+        const reglas = [
+            ['.campo-nombre-req', textoMin(2)],
+            ['.campo-nombre-opc', (el, blur) => {
+                const len = el.value.trim().length;
+                if (!len) return null;
+                return (len < 2 && blur) ? 'Mínimo 2 caracteres.' : (len >= 2 ? '' : null);
+            }],
+            ['.campo-telefono', (el, blur) => {
+                el.value = el.value.replace(/\D/g, '').slice(0, 10);
+                if (!el.value) return null;
+                if (el.value.length === 10) return '';
+                return blur ? 'Debe tener 10 dígitos numéricos.' : null;
+            }],
+            ['#diagnostico', textoMin(5, 1000)],
+            ['.campo-medico-req', requerido('Selecciona un médico.')],
+            ['#id_paciente', requerido('Selecciona un paciente.')],
+            ['#hora_solo', requerido('Selecciona una hora.')],
+            ['.campo-fecha-nac', (el, blur) => {
+                if (!el.value) return blur ? 'Selecciona la fecha de nacimiento.' : '';
+                if (el.max && el.value > el.max) return 'La fecha no puede ser futura.';
+                return (el.min && el.value < el.min) ? 'Fecha inválida.' : '';
+            }],
+            ['#fecha_solo', (el, blur) => {
+                if (!el.value) return blur ? 'Selecciona una fecha.' : '';
+                const esNueva = !document.getElementById('id_cita')?.value;
+                return (esNueva && el.dataset.minManana && el.value < el.dataset.minManana)
+                    ? 'Solo se permiten citas a partir de mañana.' : '';
+            }],
+            ['.campo-signo-vital', (el, blur) => {
+                const raw = el.value.trim();
+                if (!raw) return blur ? 'Campo obligatorio.' : '';
+                const val = parseFloat(raw), min = parseFloat(el.min), max = parseFloat(el.max);
+                if (Number.isNaN(val)) return 'Ingresa un número válido.';
+                if (val > max) return `Máximo permitido: ${el.max}`;
+                if (val < min) {
+                    const listo = blur || raw.replace('-', '').length >= String(Math.trunc(min)).length;
+                    return listo ? `Rango permitido: ${el.min} a ${el.max}` : null;
+                }
+                return '';
+            }]
+        ];
+
+        reglas.forEach(([selector, fn]) => {
+            document.querySelectorAll(selector).forEach(el => {
+                const ev = (el.tagName === 'SELECT' || el.type === 'date') ? 'change' : 'input';
+                el.addEventListener(ev, () => this.marcarEstadoCampo(el, fn(el, false)));
+                el.addEventListener('blur', () => this.marcarEstadoCampo(el, fn(el, true)));
+            });
+        });
+
+        document.addEventListener('show.bs.modal', ({ target }) => {
+            target.querySelectorAll('.is-invalid, .is-valid').forEach(el => this.marcarEstadoCampo(el, null));
+        });
+    }
+
+    iniciarAlertasAutoCierre() {
+        document.querySelectorAll('.alert-dismissible').forEach(alerta => {
+            alerta.classList.add('position-fixed', 'top-0', 'end-0', 'm-4', 'shadow-lg', 'fs-6', 'py-3', 'ps-4', 'pe-5', 'fw-medium');
+            Object.assign(alerta.style, { zIndex: '1080', minWidth: '360px', maxWidth: '460px' });
+
+            const tiempo = alerta.classList.contains('alert-success') ? 3500 : 6000;
+            setTimeout(() => {
+                if (typeof bootstrap !== 'undefined') {
+                    bootstrap.Alert.getOrCreateInstance(alerta).close();
+                } else {
+                    alerta.remove();
+                }
+            }, tiempo);
+        });
+
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('mensaje') || url.searchParams.has('error')) {
+            url.searchParams.delete('mensaje');
+            url.searchParams.delete('error');
+            window.history.replaceState(null, '', url.pathname + url.search);
+        }
     }
 
     iniciarAtajoPacienteConsulta() {

@@ -20,10 +20,10 @@ $paciente_actual     = $datos_consultas['paciente_actual'] ?? null;
 $consultas_recientes = $datos_consultas['consultas_recientes'] ?? [];
 
 $signos_vitales = [
-    ['id' => 'temperatura',             'label' => 'Temperatura (°C)',    'step' => '0.01', 'min' => '30.00', 'max' => '45.00', 'placeholder' => '36.50'],
+    ['id' => 'temperatura',             'label' => 'Temperatura (°C)',    'step' => '0.01', 'min' => '34.00', 'max' => '43.00', 'placeholder' => '36.50'],
     ['id' => 'saturacion_oxigeno',      'label' => 'Saturación O₂ (%)',   'step' => '1',    'min' => '50',    'max' => '100',   'placeholder' => '98'],
-    ['id' => 'frecuencia_respiratoria', 'label' => 'Frec. Respiratoria',  'step' => '1',    'min' => '5',     'max' => '80',    'placeholder' => '16'],
-    ['id' => 'pulso_cardiaco',          'label' => 'Pulso Cardíaco (lpm)','step' => '1',    'min' => '30',    'max' => '250',   'placeholder' => '72'],
+    ['id' => 'frecuencia_respiratoria', 'label' => 'Frec. Respiratoria',  'step' => '1',    'min' => '8',     'max' => '60',    'placeholder' => '16'],
+    ['id' => 'pulso_cardiaco',          'label' => 'Pulso Cardíaco (lpm)','step' => '1',    'min' => '30',    'max' => '220',   'placeholder' => '72'],
 ];
 
 $columnas_medicamento = [
@@ -143,18 +143,25 @@ endforeach; ?>
                 </select>
             </div>
 
-            <div class="mb-3">
-                <label for="fecha" class="form-label small fw-semibold">Fecha y hora de consulta</label>
-                <input type="datetime-local" id="fecha" name="fecha" class="form-control" value="<?= htmlspecialchars(date('Y-m-d\TH:i')) ?>" required>
+            <div class="row g-2 mb-3">
+                <div class="col-7">
+                    <label for="fecha_consulta_solo" class="form-label small fw-semibold">Fecha de consulta</label>
+                    <input type="date" id="fecha_consulta_solo" name="fecha_solo" class="form-control" value="<?= htmlspecialchars(date('Y-m-d')) ?>" required>
+                </div>
+                <div class="col-5">
+                    <label for="hora_consulta_solo" class="form-label small fw-semibold">Hora (24h)</label>
+                    <input type="time" id="hora_consulta_solo" name="hora_solo" class="form-control" value="<?= htmlspecialchars(date('H:i')) ?>" required>
+                </div>
             </div>
 
             <div class="row g-3">
                 <?php foreach ($signos_vitales as $sv): ?>
                     <div class="col-6">
                         <label for="<?= $sv['id'] ?>" class="form-label small fw-semibold"><?= $sv['label'] ?></label>
-                        <input type="number" id="<?= $sv['id'] ?>" name="<?= $sv['id'] ?>" class="form-control"
+                        <input type="number" id="<?= $sv['id'] ?>" name="<?= $sv['id'] ?>" class="form-control campo-signo-vital"
                                step="<?= $sv['step'] ?>" min="<?= $sv['min'] ?>" max="<?= $sv['max'] ?>"
                                placeholder="<?= $sv['placeholder'] ?>" required>
+                        <div class="invalid-feedback"></div>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -172,7 +179,8 @@ endforeach; ?>
 
             <div class="mb-4">
                 <label for="diagnostico" class="form-label small fw-semibold">Diagnóstico (Receta)</label>
-                <textarea id="diagnostico" name="diagnostico" class="form-control" rows="3" placeholder="Escriba el diagnóstico clínico del paciente..." required></textarea>
+                <textarea id="diagnostico" name="diagnostico" class="form-control" rows="3" minlength="5" maxlength="1000" placeholder="Escriba el diagnóstico clínico del paciente..." required></textarea>
+                <div class="invalid-feedback"></div>
             </div>
 
             <div class="mb-3">
@@ -328,32 +336,38 @@ endforeach; ?>
                 <div class="row g-3">
                     <div class="col-6">
                         <label class="form-label small fw-semibold">Médico Asignado</label>
-                        <select name="id_medico" class="form-select" required>
+                        <select name="id_medico" class="form-select campo-medico-req" required>
                             <option value="" selected disabled>Selecciona un médico...</option>
                             <?php foreach ($medicos_lista as $m): ?>
                                 <option value="<?= (int)$m['id_medico'] ?>"><?= htmlspecialchars($m['nombre_completo']) ?></option>
                             <?php endforeach; ?>
                         </select>
+                        <div class="invalid-feedback"></div>
                     </div>
                     <div class="col-6">
                         <label class="form-label small fw-semibold">Nombre(s)</label>
-                        <input type="text" name="nombre" class="form-control" maxlength="20" placeholder="Ej. Sofía" required>
+                        <input type="text" name="nombre" class="form-control campo-nombre-req" minlength="2" maxlength="20" placeholder="Ej. Sofía" required>
+                        <div class="invalid-feedback"></div>
                     </div>
                     <div class="col-6">
                         <label class="form-label small fw-semibold">Apellido Paterno</label>
-                        <input type="text" name="apellido_paterno" class="form-control" maxlength="20" placeholder="Ej. Martínez" required>
+                        <input type="text" name="apellido_paterno" class="form-control campo-nombre-req" minlength="2" maxlength="20" placeholder="Ej. Martínez" required>
+                        <div class="invalid-feedback"></div>
                     </div>
                     <div class="col-6">
                         <label class="form-label small fw-semibold">Apellido Materno</label>
-                        <input type="text" name="apellido_materno" class="form-control" maxlength="20" placeholder="Opcional">
+                        <input type="text" name="apellido_materno" class="form-control campo-nombre-opc" maxlength="20" placeholder="Opcional">
+                        <div class="invalid-feedback"></div>
                     </div>
                     <div class="col-6">
                         <label class="form-label small fw-semibold">Fecha de Nacimiento</label>
-                        <input type="date" name="fecha_nacimiento" class="form-control" required>
+                        <input type="date" name="fecha_nacimiento" class="form-control campo-fecha-nac" min="1900-01-01" max="<?= date('Y-m-d') ?>" required>
+                        <div class="invalid-feedback"></div>
                     </div>
                     <div class="col-6">
-                        <label class="form-label small fw-semibold">Contacto (Teléfono / Correo)</label>
-                        <input type="text" name="contacto" class="form-control" maxlength="100" placeholder="Opcional (Teléfono o correo)">
+                        <label class="form-label small fw-semibold">Teléfono de Contacto</label>
+                        <input type="tel" name="contacto" class="form-control campo-telefono" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="Opcional (10 dígitos)">
+                        <div class="invalid-feedback"></div>
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-semibold">Alergias</label>

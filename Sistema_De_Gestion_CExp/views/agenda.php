@@ -136,7 +136,14 @@ endforeach; ?>
 
                 <div class="mb-3">
                     <label for="fecha_agenda" class="form-label small fw-semibold">Fecha y hora de la cita</label>
-                    <input type="datetime-local" id="fecha_agenda" name="fecha" class="form-control" value="<?= htmlspecialchars($fecha_seleccionada . 'T09:00') ?>" required>
+                    <?php
+                    $manana = date('Y-m-d', strtotime('+1 day'));
+                    $fecha_default_agenda = ($fecha_seleccionada > date('Y-m-d')) ? $fecha_seleccionada : $manana;
+                    ?>
+                    <input type="datetime-local" id="fecha_agenda" name="fecha" class="form-control"
+                           min="<?= $manana ?>T00:00"
+                           value="<?= htmlspecialchars($fecha_default_agenda . 'T09:00') ?>" required>
+                    <small class="text-muted">Las citas nuevas deben agendarse a partir de mañana.</small>
                 </div>
 
                 <div class="mb-4">

@@ -46,14 +46,17 @@
                 <label for="username" class="etiqueta-campo">Nombre de Usuario</label>
                 <i class="bi bi-person icono-campo"></i>
                 <input type="text" name="username" class="campo-texto" id="username" maxlength="30"
-                       placeholder="Ingresa tu usuario (ej: adminPRO)" required>
+                       placeholder="Ingresa tu usuario" required>
             </div>
 
             <div class="grupo-campo">
                 <label for="password" class="etiqueta-campo">Contraseña</label>
                 <i class="bi bi-lock icono-campo"></i>
-                <input type="password" name="password" class="campo-texto" id="password"
+                <input type="password" name="password" class="campo-texto campo-texto-con-ojo" id="password"
                        placeholder="••••••••" required>
+                <button type="button" class="boton-ojito" id="togglePassword" aria-label="Mostrar u ocultar contraseña">
+                    <i class="bi bi-eye"></i>
+                </button>
             </div>
 
             <button type="submit" class="boton-primario">
@@ -69,6 +72,8 @@
         </footer>
 
     </main>
+
+    <script src="../assets/js/login.js"></script>
 
 </body>
 </html>

@@ -114,6 +114,27 @@
     outline: none;
 }
 
+.campo-texto-con-ojo {
+    padding-right: 2.8rem;
+}
+
+.boton-ojito {
+    position: absolute;
+    right: 12px;
+    top: 34px;
+    background: transparent;
+    border: none;
+    color: var(--texto-secundario);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 0.25rem;
+    line-height: 1;
+}
+
+.boton-ojito:hover {
+    color: var(--azul-primario);
+}
+
 .boton-primario {
     width: 100%;
     background-color: var(--azul-primario); 
