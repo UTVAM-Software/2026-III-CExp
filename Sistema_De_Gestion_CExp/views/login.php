@@ -63,7 +63,9 @@
         </form>
 
         <footer class="pie-tarjeta">
-            <a href="#" class="enlace-olvido">Restablecer contraseña</a>
+            <span class="enlace-olvido" style="cursor: default; text-decoration: none;">
+                ¿Olvidaste tu acceso? Solicita el restablecimiento al administrador.
+            </span>
         </footer>
 
     </main>
