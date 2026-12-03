@@ -67,6 +67,14 @@ if (basename($_SERVER['PHP_SELF']) === 'pacienteController.php') {
                     redirigirPaciente($destinoBase, 'error', 'Completa todos los campos obligatorios del paciente.');
                 }
 
+                if ($fecha_nacimiento > date('Y-m-d') || $fecha_nacimiento < '1900-01-01') {
+                    redirigirPaciente($destinoBase, 'error', 'La fecha de nacimiento no puede ser futura ni anterior a 1900.');
+                }
+
+                if ($contacto !== '' && !preg_match('/^\d{10}$/', $contacto)) {
+                    redirigirPaciente($destinoBase, 'error', 'El teléfono de contacto debe contener exactamente 10 dígitos numéricos.');
+                }
+
                 if ($id_paciente === 0) {
                     requerirPermiso('add_patient', $destinoBase);
                     $nuevo_id = $pacienteModel->crearPaciente($id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto);

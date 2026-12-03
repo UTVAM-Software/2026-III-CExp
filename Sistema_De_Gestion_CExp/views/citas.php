@@ -200,11 +200,32 @@ endforeach; ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
+                    <div class="invalid-feedback"></div>
                 </div>
 
-                <div class="mb-3">
-                    <label for="fecha" class="form-label fw-semibold small">Fecha y Hora</label>
-                    <input type="datetime-local" name="fecha" id="fecha" class="form-control" required>
+                <div class="row g-3 mb-3">
+                    <div class="col-7">
+                        <label for="fecha_solo" class="form-label fw-semibold small">Fecha</label>
+                        <input type="date" name="fecha_solo" id="fecha_solo" class="form-control"
+                               data-min-manana="<?= date('Y-m-d', strtotime('+1 day')) ?>"
+                               min="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
+                        <div class="invalid-feedback"></div>
+                    </div>
+                    <div class="col-5">
+                        <label for="hora_solo" class="form-label fw-semibold small">Hora</label>
+                        <select name="hora_solo" id="hora_solo" class="form-select" required>
+                            <option value="" selected disabled>Hora...</option>
+                            <?php for ($h = 8; $h <= 20; $h++):
+                                foreach (['00', '30'] as $min_str):
+                                    if ($h === 20 && $min_str === '30') continue;
+                                    $hora_val = sprintf('%02d:%s', $h, $min_str);
+                            ?>
+                                <option value="<?= $hora_val ?>"><?= $hora_val ?> hrs</option>
+                            <?php endforeach; endfor; ?>
+                        </select>
+                        <div class="invalid-feedback"></div>
+                    </div>
+                    <small class="text-muted mt-1">Solo se permiten citas nuevas a partir de mañana.</small>
                 </div>
 
                 <div class="mb-2">

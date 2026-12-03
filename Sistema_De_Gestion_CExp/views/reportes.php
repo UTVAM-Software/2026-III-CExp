@@ -180,7 +180,7 @@ $tarjetas_estadisticas = [
                                         <?php else: ?>
                                             <?= $dias_semana[(int) date('w', $marca_tiempo)] . ' ' . date('d/m', $marca_tiempo) ?>,
                                         <?php endif; ?>
-                                        <?= date('h:i A', $marca_tiempo) ?> &bull; ID
+                                        <?= date('H:i', $marca_tiempo) ?> hrs &bull; ID
                                         <?= str_pad((string) $cita['id_cita'], 3, '0', STR_PAD_LEFT) ?>
                                     </small>
 

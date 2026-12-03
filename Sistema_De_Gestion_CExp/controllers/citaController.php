@@ -97,7 +97,11 @@ if (basename($_SERVER['PHP_SELF']) === 'citaController.php') {
 
         $id_cita     = (int)($_POST['id_cita'] ?? 0);
         $id_paciente = (int)($_POST['id_paciente'] ?? 0);
-        $fecha_raw   = trim($_POST['fecha'] ?? '');
+        $fecha_solo  = trim($_POST['fecha_solo'] ?? '');
+        $hora_solo   = trim($_POST['hora_solo'] ?? '');
+        $fecha_raw   = ($fecha_solo !== '' && $hora_solo !== '')
+            ? "{$fecha_solo} {$hora_solo}:00"
+            : trim($_POST['fecha'] ?? '');
         $fecha       = str_replace('T', ' ', $fecha_raw);
         $estado      = in_array($_POST['estado'] ?? '', $estados_validos, true) ? $_POST['estado'] : 'programada';
         $origen      = ($_POST['origen'] ?? '') === 'agenda' ? 'agenda' : 'citas';
@@ -112,6 +116,19 @@ if (basename($_SERVER['PHP_SELF']) === 'citaController.php') {
 
         if ($id_paciente <= 0 || $fecha_raw === '' || strtotime($fecha) === false) {
             redirigirCita($destinoBase, 'error', 'Debes seleccionar un paciente y una fecha válida.');
+        }
+
+        $hoy = date('Y-m-d');
+        $fecha_dia = date('Y-m-d', strtotime($fecha));
+        if ($id_cita === 0 && $fecha_dia <= $hoy) {
+            redirigirCita($destinoBase, 'error', 'No se pueden agendar citas para el mismo día ni fechas pasadas. Selecciona a partir de mañana.');
+        }
+        if ($id_cita > 0) {
+            $cita_actual = $citaModel->get($id_cita);
+            $fecha_actual_dia = $cita_actual ? date('Y-m-d', strtotime($cita_actual['fecha'])) : '';
+            if ($fecha_dia !== $fecha_actual_dia && $fecha_dia <= $hoy) {
+                redirigirCita($destinoBase, 'error', 'No se puede reprogramar una cita para el mismo día ni fechas pasadas.');
+            }
         }
 
         try {
