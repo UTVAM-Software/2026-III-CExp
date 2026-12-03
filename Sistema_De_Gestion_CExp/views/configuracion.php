@@ -86,7 +86,7 @@ endforeach; ?>
                 </div>
 
                 <div class="col-auto ms-auto text-end">
-                    <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#modalUsuario" id="btnNuevoUsuario">
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#crearUsuarioModal" id="btnNuevoUsuario">
                         <i class="bi bi-person-plus me-1"></i>Nuevo Usuario
                     </button>
                 </div>
@@ -128,19 +128,11 @@ endforeach; ?>
                                     </span>
                                 </td>
                                 <td class="text-end pe-3">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 me-1 btn-permisos-usuario"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalAsignarPermisos"
-                                        data-grupo="<?= (int)$u['id_grupo'] ?>"
-                                        data-rol="<?= htmlspecialchars($u['rol_nombre']) ?>"
-                                        data-permisos="<?= htmlspecialchars(json_encode($u['permisos_ids'])) ?>"
-                                        <?= $u['id_grupo'] > 0 ? '' : 'disabled' ?>>
-                                        <i class="bi bi-key"></i> Permisos
-                                    </button>
+                                   
 
                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-3 me-1 btn-editar-usuario"
                                         data-bs-toggle="modal"
-                                        data-bs-target="#modalUsuario"
+                                        data-bs-target="#editarUsuarioModal"
                                         data-id="<?= (int)$u['id_usuario'] ?>"
                                         data-nombre="<?= htmlspecialchars($u['nombre_completo']) ?>"
                                         data-username="<?= htmlspecialchars($u['username']) ?>"
@@ -150,13 +142,7 @@ endforeach; ?>
                                         <i class="bi bi-pencil"></i> Editar
                                     </button>
 
-                                    <button type="button" class="btn btn-outline-danger btn-sm rounded-3 btn-eliminar-usuario"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalEliminarUsuario"
-                                        data-id="<?= (int)$u['id_usuario'] ?>"
-                                        data-nombre="<?= htmlspecialchars($u['nombre_completo']) ?>">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
+                                    
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -198,12 +184,7 @@ endforeach; ?>
                                         data-nombre="<?= htmlspecialchars($r['nombre']) ?>">
                                         <i class="bi bi-pencil"></i> Editar
                                     </button>
-                                    <form method="POST" action="../controllers/usuarioController.php" class="d-inline" onsubmit="return confirm('¿Eliminar este rol?');">
-                                        <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
-                                        <input type="hidden" name="accion" value="eliminar_rol">
-                                        <input type="hidden" name="id" value="<?= (int)$r['id_grupo'] ?>">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-3"><i class="bi bi-trash"></i></button>
-                                    </form>
+                                    
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -228,7 +209,7 @@ endforeach; ?>
                             <th scope="col" class="ps-3">ID Permiso</th>
                             <th scope="col">Descripción del Permiso (nombre)</th>
                             <th scope="col">Clave Interna (codename)</th>
-                            <th scope="col" class="text-end pe-3">Acciones</th>
+                            <!-- <th scope="col" class="text-end pe-3">Acciones</th> -->
                         </tr>
                     </thead>
                     <tbody>
@@ -239,7 +220,7 @@ endforeach; ?>
                                 <td class="ps-3 fw-medium text-secondary">#<?= (int)$perm['id_permiso'] ?></td>
                                 <td class="fw-semibold"><?= htmlspecialchars($perm['nombre']) ?></td>
                                 <td><code class="bg-light px-2 py-1 rounded border"><?= htmlspecialchars($perm['codename']) ?></code></td>
-                                <td class="text-end pe-3">
+                                <!-- <td class="text-end pe-3">
                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-3 me-1 btn-editar-permiso"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modalPermiso"
@@ -248,13 +229,7 @@ endforeach; ?>
                                         data-codename="<?= htmlspecialchars($perm['codename']) ?>">
                                         <i class="bi bi-pencil"></i> Editar
                                     </button>
-                                    <form method="POST" action="../controllers/usuarioController.php" class="d-inline" onsubmit="return confirm('¿Eliminar este permiso?');">
-                                        <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
-                                        <input type="hidden" name="accion" value="eliminar_permiso">
-                                        <input type="hidden" name="id" value="<?= (int)$perm['id_permiso'] ?>">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-3"><i class="bi bi-trash"></i></button>
-                                    </form>
-                                </td>
+                                </td> -->
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -265,14 +240,62 @@ endforeach; ?>
     </div>
 </section>
 
-<!-- CREAR Y EDITAR USUARIO -->
-<div class="modal fade" id="modalUsuario" tabindex="-1" aria-labelledby="modalUsuarioLabel" aria-hidden="true">
+<!-- EDITAR USUARIO -->
+<div class="modal fade" id="editarUsuarioModal" tabindex="-1" aria-labelledby="editarUsuarioLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content border-0 shadow" action="../controllers/usuarioController.php" method="POST">
             <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
             <header class="modal-header bg-primary-subtle border-0">
-                <h5 class="modal-title fw-bold text-primary-emphasis" id="modalUsuarioLabel">
-                    <i class="bi bi-person-gear me-2"></i>Crear / Editar Usuario
+                <h5 class="modal-title fw-bold text-primary-emphasis" id="editarUsuarioLabel">
+                    <i class="bi bi-person-gear me-2"></i>Editar Usuario
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </header>
+
+            <div class="modal-body p-4">
+                <input type="hidden" name="tipo_formulario" value="usuario">
+                <input type="hidden" name="id_usuario" id="id_usuario" value="">
+
+                <div class="mb-3">
+                    <label for="nombre_completo" class="form-label fw-semibold small">Nombre Completo</label>
+                    <input type="text" name="nombre_completo" id="nombre_completo" class="form-control" maxlength="60" placeholder="Ej. Dra. Samantha Samudio" required>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label for="username" class="form-label fw-semibold small">Nombre de Usuario</label>
+                        <input type="text" name="username" id="username" class="form-control" maxlength="30" placeholder="Ej. ssamudio" required>
+                    </div>
+                    <div class="col-6">
+                        <label for="contrasena" class="form-label fw-semibold small">Contraseña</label>
+                        <input type="password" name="contrasena" id="contrasena" class="form-control" placeholder="••••••••">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="email" class="form-label fw-semibold small">Correo Electrónico</label>
+                    <input type="email" name="email" id="email" class="form-control" maxlength="100" placeholder="correo@cexplus.com" required>
+                </div>
+
+                <!-- HEHE -->
+            </div>
+
+            <footer class="modal-footer border-0 pt-0 px-4 pb-4">
+                <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary rounded-3 px-4 fw-semibold">Guardar Usuario</button>
+            </footer>
+        </form>
+    </div>
+</div>
+
+<!-- CREAR USUARIO -->
+ <div class="modal fade" id="crearUsuarioModal" tabindex="-1" aria-labelledby="crearUsuarioLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content border-0 shadow" action="../controllers/usuarioController.php" method="POST">
+            <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
+            <header class="modal-header bg-primary-subtle border-0">
+                <h5 class="modal-title fw-bold text-primary-emphasis" id="crearUsuarioLabel">
+                    <i class="bi bi-person-gear me-2"></i>Crear Usuario
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </header>
@@ -320,52 +343,12 @@ endforeach; ?>
                         </select>
                     </div>
                 </div>
+
             </div>
 
             <footer class="modal-footer border-0 pt-0 px-4 pb-4">
                 <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Cancelar</button>
                 <button type="submit" class="btn btn-primary rounded-3 px-4 fw-semibold">Guardar Usuario</button>
-            </footer>
-        </form>
-    </div>
-</div>
-
-<!-- ASIGNAR Y REVOCAR PERMISOS A UN ROL -->
-<div class="modal fade" id="modalAsignarPermisos" tabindex="-1" aria-labelledby="modalAsignarPermisosLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form class="modal-content border-0 shadow" action="../controllers/usuarioController.php" method="POST">
-            <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
-            <header class="modal-header bg-primary-subtle border-0">
-                <h5 class="modal-title fw-bold text-primary-emphasis" id="modalAsignarPermisosLabel">
-                    <i class="bi bi-key-fill me-2"></i>Permisos del Rol
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </header>
-
-            <div class="modal-body p-4">
-                <input type="hidden" name="tipo_formulario" value="asignar_permisos">
-                <input type="hidden" name="id_grupo" id="permisos_id_grupo" value="">
-
-                <p class="mb-3 small text-muted">
-                    Permisos del rol <strong class="text-dark" id="permisos_nombre_rol"></strong>. Los cambios aplican a todos los usuarios con este rol y se ven la próxima vez que inicien sesión.
-                </p>
-
-                <div class="list-group">
-                    <?php foreach ($permisos_lista as $perm): ?>
-                        <label class="list-group-item d-flex justify-content-between align-items-center py-2">
-                            <div>
-                                <span class="fw-medium d-block small"><?= htmlspecialchars($perm['nombre']) ?></span>
-                                <code class="text-muted" style="font-size: 0.75rem;"><?= htmlspecialchars($perm['codename']) ?></code>
-                            </div>
-                            <input class="form-check-input ms-2 check-permiso-usuario" type="checkbox" name="permisos[]" value="<?= (int)$perm['id_permiso'] ?>">
-                        </label>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-
-            <footer class="modal-footer border-0 pt-0 px-4 pb-4">
-                <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-primary rounded-3 px-4 fw-semibold">Guardar Permisos</button>
             </footer>
         </form>
     </div>
