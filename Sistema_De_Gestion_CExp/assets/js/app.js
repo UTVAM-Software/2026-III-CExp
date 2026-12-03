@@ -27,11 +27,35 @@ class GestorModales {
                 this.textos({ ant_nombre_paciente: d.nombre });
             },
 
-            modalEliminarPaciente: (d) => {
-                if (!d.id) return;
-                this.valores({ elim_id_paciente: d.id });
-                this.textos({ elim_nombre_paciente: d.nombre });
+            modalEliminarPaciente: (d) => this.confirmarEliminacion('elim_id_paciente', 'elim_nombre_paciente', d),
+
+            modalCita: (d) => {
+                const esEdicion = Boolean(d.id);
+                const datos = esEdicion ? d : { id: '', paciente: '', fecha: '', estado: 'programada' };
+                this.valores({ id_cita: datos.id, id_paciente: datos.paciente, estado: datos.estado });
+
+                const [fechaParte = '', horaParte = ''] = (datos.fecha || '').split('T');
+                const fechaEl = document.getElementById('fecha_solo');
+                const horaEl = document.getElementById('hora_solo');
+
+                if (fechaEl) {
+                    fechaEl.value = fechaParte;
+                    if (!esEdicion && fechaEl.dataset.minManana) {
+                        fechaEl.min = fechaEl.dataset.minManana;
+                    } else {
+                        fechaEl.removeAttribute('min');
+                    }
+                }
+                if (horaEl) {
+                    const hhmm = horaParte.slice(0, 5);
+                    if (hhmm && !Array.from(horaEl.options).some(opt => opt.value === hhmm)) {
+                        horaEl.add(new Option(`${hhmm} hrs`, hhmm));
+                    }
+                    horaEl.value = hhmm;
+                }
             },
+
+            modalEliminarCita: (d) => this.confirmarEliminacion('idCitaEliminar', 'nombrePacienteEliminar', d, 'paciente'),
 
             modalReceta: (d, b) => {
                 if (!b) return;
@@ -91,11 +115,14 @@ class GestorModales {
                 });
             },
 
-            modalEliminarUsuario: (d) => {
-                this.valores({ idUsuarioEliminar: d.id });
-                this.textos({ nombreUsuarioEliminar: d.nombre });
-            }
+            modalEliminarUsuario: (d) => this.confirmarEliminacion('idUsuarioEliminar', 'nombreUsuarioEliminar', d)
         };
+    }
+
+    confirmarEliminacion(idInput, idTexto, d, claveTexto = 'nombre') {
+        if (!d.id) return;
+        this.valores({ [idInput]: d.id });
+        this.textos({ [idTexto]: d[claveTexto] });
     }
 
     valores(mapa) {
@@ -257,9 +284,6 @@ class AppConsultorio {
 
     iniciarAlertasAutoCierre() {
         document.querySelectorAll('.alert-dismissible').forEach(alerta => {
-            alerta.classList.add('position-fixed', 'top-0', 'end-0', 'm-4', 'shadow-lg', 'fs-6', 'py-3', 'ps-4', 'pe-5', 'fw-medium');
-            Object.assign(alerta.style, { zIndex: '1080', minWidth: '360px', maxWidth: '460px' });
-
             const tiempo = alerta.classList.contains('alert-success') ? 3500 : 6000;
             setTimeout(() => {
                 if (typeof bootstrap !== 'undefined') {

@@ -18,15 +18,6 @@ $antecedentes_paciente    = $datos_historial['antecedentes_paciente'] ?? [];
 $historial_consultas      = $datos_historial['historial_consultas'] ?? [];
 ?>
 
-<?php foreach (['mensaje' => ['success', 'check-circle-fill'], 'error' => ['danger', 'exclamation-triangle-fill']] as $clave => [$color, $icono]):
-    if (!empty($_GET[$clave])): ?>
-        <div class="alert alert-<?= $color ?> alert-dismissible fade show rounded-3 shadow-sm" role="alert">
-            <i class="bi bi-<?= $icono ?> me-2"></i><?= htmlspecialchars($_GET[$clave]) ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    <?php endif;
-endforeach; ?>
-
 <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h4 class="fw-bold mb-1" style="color: #0d1b3e;">Historial Clínico y Expedientes</h4>

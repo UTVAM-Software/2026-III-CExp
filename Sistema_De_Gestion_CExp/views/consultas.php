@@ -46,15 +46,6 @@ $columnas_medicamento = [
     <?php endif; ?>
 </header>
 
-<?php foreach (['mensaje' => ['success', 'check-circle-fill'], 'error' => ['danger', 'exclamation-triangle-fill']] as $clave => [$color, $icono]):
-    if (!empty($_GET[$clave])): ?>
-        <div class="alert alert-<?= $color ?> alert-dismissible fade show rounded-3 shadow-sm" role="alert">
-            <i class="bi bi-<?= $icono ?> me-2"></i><?= htmlspecialchars($_GET[$clave]) ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    <?php endif;
-endforeach; ?>
-
 <!-- Encabezado con datos del paciente / cita seleccionada -->
 <?php if ($paciente_actual): ?>
 <section class="bg-white p-4 rounded-4 shadow-sm mb-4">
@@ -333,47 +324,7 @@ endforeach; ?>
             </header>
 
             <div class="modal-body p-4">
-                <div class="row g-3">
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Médico Asignado</label>
-                        <select name="id_medico" class="form-select campo-medico-req" required>
-                            <option value="" selected disabled>Selecciona un médico...</option>
-                            <?php foreach ($medicos_lista as $m): ?>
-                                <option value="<?= (int)$m['id_medico'] ?>"><?= htmlspecialchars($m['nombre_completo']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                        <div class="invalid-feedback"></div>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Nombre(s)</label>
-                        <input type="text" name="nombre" class="form-control campo-nombre-req" minlength="2" maxlength="20" placeholder="Ej. Sofía" required>
-                        <div class="invalid-feedback"></div>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Apellido Paterno</label>
-                        <input type="text" name="apellido_paterno" class="form-control campo-nombre-req" minlength="2" maxlength="20" placeholder="Ej. Martínez" required>
-                        <div class="invalid-feedback"></div>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Apellido Materno</label>
-                        <input type="text" name="apellido_materno" class="form-control campo-nombre-opc" maxlength="20" placeholder="Opcional">
-                        <div class="invalid-feedback"></div>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Fecha de Nacimiento</label>
-                        <input type="date" name="fecha_nacimiento" class="form-control campo-fecha-nac" min="1900-01-01" max="<?= date('Y-m-d') ?>" required>
-                        <div class="invalid-feedback"></div>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Teléfono de Contacto</label>
-                        <input type="tel" name="contacto" class="form-control campo-telefono" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="Opcional (10 dígitos)">
-                        <div class="invalid-feedback"></div>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-semibold">Alergias</label>
-                        <textarea name="alergia" class="form-control" rows="2" placeholder="Ej. Penicilina, ninguna..."></textarea>
-                    </div>
-                </div>
+                <?php require __DIR__ . '/../templatesReutilizables/campos_paciente.php'; ?>
             </div>
 
             <footer class="modal-footer border-0 pt-0 px-4 pb-4">
