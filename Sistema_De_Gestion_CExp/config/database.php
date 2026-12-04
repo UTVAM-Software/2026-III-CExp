@@ -18,12 +18,14 @@ class Database
             try {
                 self::$cnn = new mysqli($this->host, $this->username, $this->password, $this->db_name, $this->port);
                 self::$cnn->set_charset("utf8mb4");
+                self::$cnn->query("SET time_zone = '-06:00'");
             } catch (mysqli_sql_exception $e) {
-                die("Error de conexión: " . $e->getMessage());
+                error_log("Error de conexión BD: " . $e->getMessage());
+                http_response_code(500);
+                exit("Error interno al conectar con la base de datos.");
             }
         }
 
         return self::$cnn;
     }
 }
-?>

@@ -4,9 +4,20 @@ require_once '../controllers/pacienteController.php';
 $titulo_pagina = 'Pacientes - Consultorio Médico';
 $pagina_activa = 'pacientes';
 
+if (isset($_GET['historial'])) {
+    requerirPermiso('add_consultation', 'pacientes.php');
+}
+
 if (!defined('EN_PLANTILLA_BASE')) {
     $vista = __FILE__;
     require_once '../templatesReutilizables/template.base.php';
+    return;
+}
+
+if (isset($_GET['historial'])) {
+    require_once '../controllers/consultaController.php';
+    $datos_historial = obtenerDatosHistorial($_GET['historial'] ?? 0);
+    require __DIR__ . '/../templatesReutilizables/expediente_paciente.php';
     return;
 }
 
@@ -60,6 +71,14 @@ $pacientes_lista = $datos_pacientes['pacientes_lista'] ?? [];
         </div>
 
         <div class="col-auto">
+            <select id="filtroEstadoPaciente" class="form-select form-select-sm">
+                <option value="">Todos los estados</option>
+                <option value="activo">Activos</option>
+                <option value="inactivo">Inactivos</option>
+            </select>
+        </div>
+
+        <div class="col-auto">
             <button type="button" id="btnLimpiarPacientes" class="btn btn-outline-secondary btn-sm rounded-3">Limpiar</button>
         </div>
     </form>
@@ -75,13 +94,14 @@ $pacientes_lista = $datos_pacientes['pacientes_lista'] ?? [];
                     <th scope="col">Contacto</th>
                     <th scope="col">Alergias</th>
                     <th scope="col">Médico Asignado</th>
+                    <th scope="col">Estado</th>
                     <th scope="col" class="text-end pe-3">Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($pacientes_lista)): ?>
                     <tr>
-                        <td colspan="7" class="text-center py-4 text-muted">
+                        <td colspan="8" class="text-center py-4 text-muted">
                             <i class="bi bi-inbox fs-4 d-block mb-1"></i>
                             No se encontraron pacientes con los filtros seleccionados.
                         </td>
@@ -89,16 +109,25 @@ $pacientes_lista = $datos_pacientes['pacientes_lista'] ?? [];
                 <?php else: ?>
                     <?php foreach ($pacientes_lista as $p):
                         $id_p = (int)$p['id_paciente'];
-                        $nombre_completo = trim($p['nombre'] . ' ' . $p['apellido_paterno'] . ' ' . $p['apellido_materno']);
+                        $nombre_completo = nombreCompleto($p);
                         $tiene_alergia = !empty(trim($p['alergia'] ?? ''));
+                        $estado_p = $p['estado'] ?? 'activo';
+                        $es_activo = $estado_p === 'activo';
+                        $edad_p = calcularEdad($p['fecha_nacimiento'] ?? '');
                     ?>
                         <tr data-medico="<?= (int)$p['id_medico'] ?>"
                             data-alergia="<?= $tiene_alergia ? 'con_alergia' : 'sin_alergia' ?>"
+                            data-estado="<?= htmlspecialchars($estado_p, ENT_QUOTES, 'UTF-8') ?>"
                             data-busqueda="<?= htmlspecialchars(strtolower("#{$id_p} {$id_p} {$nombre_completo} " . ($p['contacto'] ?? '') . ' ' . ($p['alergia'] ?? '')), ENT_QUOTES, 'UTF-8') ?>">
                             <td class="ps-3 fw-medium text-secondary">#<?= $id_p ?></td>
                             <td class="fw-semibold"><?= htmlspecialchars($nombre_completo) ?></td>
                             <td>
-                                <small class="text-muted"><?= !empty($p['fecha_nacimiento']) ? htmlspecialchars(date('d/m/Y', strtotime($p['fecha_nacimiento']))) : 'N/A' ?></small>
+                                <?php if ($edad_p !== null): ?>
+                                    <span class="fw-semibold text-dark"><?= (int)$edad_p ?> años</span>
+                                    <small class="text-muted d-block"><?= htmlspecialchars(formatearFecha($p['fecha_nacimiento'])) ?></small>
+                                <?php else: ?>
+                                    <small class="text-muted">N/A</small>
+                                <?php endif; ?>
                             </td>
                             <td class="text-secondary small">
                                 <i class="bi bi-telephone me-1"></i><?= htmlspecialchars(($p['contacto'] ?? '') !== '' ? $p['contacto'] : 'No registrado') ?>
@@ -113,37 +142,50 @@ $pacientes_lista = $datos_pacientes['pacientes_lista'] ?? [];
                                 <?php endif; ?>
                             </td>
                             <td class="text-secondary small"><?= htmlspecialchars($p['medico_nombre']) ?></td>
-                            <td class="text-end pe-3">
-                                <a href="historial.php?id_paciente=<?= $id_p ?>" class="btn btn-outline-info btn-sm rounded-3 me-1">
-                                    <i class="bi bi-clock-history"></i> Historial
-                                </a>
-                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 me-1"
-                                    data-bs-toggle="modal" data-bs-target="#modalAntecedentes"
-                                    data-id="<?= $id_p ?>"
-                                    data-nombre="<?= htmlspecialchars($nombre_completo, ENT_QUOTES, 'UTF-8') ?>"
-                                    data-antecedentes="<?= htmlspecialchars($p['antecedentes'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                                    <i class="bi bi-journal-medical"></i> Antecedentes
-                                </button>
-                                <?php if (tienePermiso('change_patient')): ?>
-                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-3 me-1"
-                                        data-bs-toggle="modal" data-bs-target="#modalPaciente"
-                                        data-id="<?= $id_p ?>"
-                                        data-nombre="<?= htmlspecialchars($p['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                        data-paterno="<?= htmlspecialchars($p['apellido_paterno'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                        data-materno="<?= htmlspecialchars($p['apellido_materno'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                        data-nacimiento="<?= htmlspecialchars($p['fecha_nacimiento'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                        data-contacto="<?= htmlspecialchars($p['contacto'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                        data-medico="<?= (int)$p['id_medico'] ?>"
-                                        data-alergia="<?= htmlspecialchars($p['alergia'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                                        <i class="bi bi-pencil"></i> Editar
-                                    </button>
-                                    <button type="button" class="btn btn-outline-danger btn-sm rounded-3"
-                                        data-bs-toggle="modal" data-bs-target="#modalEliminarPaciente"
-                                        data-id="<?= $id_p ?>"
-                                        data-nombre="<?= htmlspecialchars($nombre_completo, ENT_QUOTES, 'UTF-8') ?>">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                <?php endif; ?>
+                            <td>
+                                <span class="badge <?= $es_activo ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' ?>">
+                                    <?= $es_activo ? 'Activo' : 'Inactivo' ?>
+                                </span>
+                            </td>
+                            <td class="text-end pe-3 text-nowrap">
+                                <div class="gap-1" style="display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr));">
+                                    <?php if (tienePermiso('add_consultation')): ?>
+                                        <a href="pacientes.php?historial=<?= $id_p ?>" class="btn btn-outline-info btn-sm rounded-3 px-2 w-100" title="Ver historial y expediente">
+                                            <i class="bi bi-clock-history"></i> Historial
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if (tienePermiso('change_patient')): ?>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-2 w-100"
+                                            data-bs-toggle="modal" data-bs-target="#modalAntecedentes"
+                                            data-id="<?= $id_p ?>"
+                                            data-nombre="<?= htmlspecialchars($nombre_completo, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-antecedentes="<?= htmlspecialchars($p['antecedentes'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            title="Ver o editar antecedentes">
+                                            <i class="bi bi-journal-medical"></i> Antecedentes
+                                        </button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-2 w-100"
+                                            data-bs-toggle="modal" data-bs-target="#modalPaciente"
+                                            data-id="<?= $id_p ?>"
+                                            data-nombre="<?= htmlspecialchars($p['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-paterno="<?= htmlspecialchars($p['apellido_paterno'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-materno="<?= htmlspecialchars($p['apellido_materno'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-nacimiento="<?= htmlspecialchars($p['fecha_nacimiento'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-contacto="<?= htmlspecialchars($p['contacto'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-medico="<?= (int)$p['id_medico'] ?>"
+                                            data-alergia="<?= htmlspecialchars($p['alergia'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-estado="<?= htmlspecialchars($estado_p, ENT_QUOTES, 'UTF-8') ?>"
+                                            title="Editar paciente">
+                                            <i class="bi bi-pencil"></i> Editar
+                                        </button>
+                                        <?php
+                                        $btn_estado_id     = $id_p;
+                                        $btn_estado_activo = $es_activo;
+                                        $btn_estado_origen = 'pacientes';
+                                        $btn_estado_clase  = 'rounded-3 px-2 w-100';
+                                        require __DIR__ . '/../templatesReutilizables/boton_estado_paciente.php';
+                                        ?>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -178,7 +220,8 @@ $pacientes_lista = $datos_pacientes['pacientes_lista'] ?? [];
     </div>
 </div>
 
-<!-- MODAL ÚNICO: ANTECEDENTES MÉDICOS -->
+<?php if (tienePermiso('change_patient')): ?>
+<!-- MODAL ANTECEDENTES MÉDICOS -->
 <div class="modal fade" id="modalAntecedentes" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content border-0 shadow" action="../controllers/pacienteController.php" method="POST">
@@ -211,36 +254,4 @@ $pacientes_lista = $datos_pacientes['pacientes_lista'] ?? [];
         </form>
     </div>
 </div>
-
-<!-- MODAL ÚNICO: CONFIRMAR ELIMINACIÓN DE PACIENTE -->
-<div class="modal fade" id="modalEliminarPaciente" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <article class="modal-content border-0 shadow">
-            <header class="modal-header bg-danger-subtle border-0">
-                <h5 class="modal-title fw-bold text-danger-emphasis">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Eliminar Paciente
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </header>
-
-            <div class="modal-body p-4 text-center">
-                <i class="bi bi-trash3 fs-1 text-danger d-block mb-3"></i>
-                <p class="mb-1 fs-6">¿Estás seguro de que deseas eliminar el expediente del paciente:</p>
-                <p class="fw-bold fs-5 text-dark mb-0" id="elim_nombre_paciente"></p>
-                <small class="text-muted">Se eliminarán también sus citas y antecedentes asociados.</small>
-            </div>
-
-            <footer class="modal-footer border-0 pt-0 px-4 pb-4 justify-content-center">
-                <button type="button" class="btn btn-light rounded-3 px-4" data-bs-dismiss="modal">Cancelar</button>
-                <form method="POST" action="../controllers/pacienteController.php" class="d-inline">
-                    <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
-                    <input type="hidden" name="accion" value="eliminar">
-                    <input type="hidden" name="id" id="elim_id_paciente" value="">
-                    <button type="submit" class="btn btn-danger rounded-3 px-4 fw-semibold">
-                        <i class="bi bi-trash me-1"></i>Sí, eliminar
-                    </button>
-                </form>
-            </footer>
-        </article>
-    </div>
-</div>
+<?php endif; ?>

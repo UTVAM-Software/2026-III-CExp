@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS paciente(
 	fecha_nacimiento DATE NOT NULL,
 	alergia TEXT,
 	contacto VARCHAR(100),
+	estado ENUM('activo', 'inactivo') DEFAULT 'activo',
     CONSTRAINT fk_medico_paciente FOREIGN KEY (id_medico) REFERENCES medico(id_medico) ON DELETE RESTRICT
 )ENGINE=InnoDB;
 

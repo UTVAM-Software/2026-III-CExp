@@ -1,3 +1,11 @@
+<?php
+require_once '../config/sesion.php';
+iniciarSesionSegura();
+if (isset($_SESSION['id_usuario'])) {
+    header('Location: reportes.php');
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -7,7 +15,7 @@
 
     <!-- Iconos -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="../assets/css/login_y_registro.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars(assetUrl('../assets/css/login_y_registro.css')) ?>">
 </head>
 
 <body class="pagina-acceso">
@@ -31,6 +39,8 @@
                         echo 'Usuario o contraseña incorrectos.';
                     } elseif ($_GET['error'] === 'cuenta_inactiva') {
                         echo 'Esta cuenta se encuentra inactiva.';
+                    } elseif ($_GET['error'] === 'demasiados_intentos') {
+                        echo 'Demasiados intentos fallidos. Espera 5 minutos e inténtalo de nuevo.';
                     } else {
                         echo 'Error al iniciar sesión.';
                     }
@@ -41,6 +51,7 @@
 
         <!-- Formulario -->
         <form action="../controllers/loginController.php" method="POST">
+            <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
 
             <div class="grupo-campo">
                 <label for="username" class="etiqueta-campo">Nombre de Usuario</label>
@@ -73,7 +84,7 @@
 
     </main>
 
-    <script src="../assets/js/login.js"></script>
+    <script src="<?= htmlspecialchars(assetUrl('../assets/js/login.js')) ?>"></script>
 
 </body>
 </html>

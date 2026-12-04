@@ -169,10 +169,14 @@ $tarjetas_estadisticas = [
                                 style="background-color: <?= $es_hoy ? '#eef3fe' : '#f4f6fb' ?>;">
                                 <div class="min-w-0">
                                     <h6 class="fw-bold text-dark mb-1 text-truncate" style="font-size: 0.92rem;">
-                                        <a href="historial.php?id_paciente=<?= (int) $cita['id_paciente'] ?>"
-                                            class="text-decoration-none text-dark">
+                                        <?php if (tienePermiso('add_consultation')): ?>
+                                            <a href="pacientes.php?historial=<?= (int) $cita['id_paciente'] ?>"
+                                                class="text-decoration-none text-dark">
+                                                <?= htmlspecialchars(trim($cita['paciente_nombre'] . ' ' . $cita['paciente_apellido'])) ?>
+                                            </a>
+                                        <?php else: ?>
                                             <?= htmlspecialchars(trim($cita['paciente_nombre'] . ' ' . $cita['paciente_apellido'])) ?>
-                                        </a>
+                                        <?php endif; ?>
                                     </h6>
                                     <small class="text-secondary d-block" style="font-size: 0.78rem;">
                                         <?php if ($es_hoy): ?>

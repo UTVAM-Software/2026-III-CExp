@@ -13,7 +13,8 @@ class GestorModales {
                     pac_nacimiento: edicion ? d.nacimiento : '',
                     pac_contacto: edicion ? d.contacto : '',
                     pac_medico: edicion ? d.medico : '',
-                    pac_alergia: edicion ? d.alergia : ''
+                    pac_alergia: edicion ? d.alergia : '',
+                    pac_estado: edicion ? (d.estado || 'activo') : 'activo'
                 });
                 this.textos({
                     modalPacienteTitulo: edicion ? `Editar Paciente #${d.id}` : 'Registrar Nuevo Paciente',
@@ -26,8 +27,6 @@ class GestorModales {
                 this.valores({ ant_id_paciente: d.id, ant_notas: d.antecedentes });
                 this.textos({ ant_nombre_paciente: d.nombre });
             },
-
-            modalEliminarPaciente: (d) => this.confirmarEliminacion('elim_id_paciente', 'elim_nombre_paciente', d),
 
             modalCita: (d) => {
                 const esEdicion = Boolean(d.id);
@@ -59,25 +58,24 @@ class GestorModales {
 
             modalReceta: (d, b) => {
                 if (!b) return;
+                const metaEl = document.getElementById('modalRecetaMeta');
+                const signosEl = document.getElementById('modalRecetaSignos');
+                const tieneMeta = Boolean(d.paciente || d.fecha);
+                const tieneSignos = d.temp !== undefined;
+
+                metaEl?.classList.toggle('d-none', !tieneMeta);
+                signosEl?.classList.toggle('d-none', !tieneSignos);
+
                 this.textos({
                     modalRecetaTitulo: `Consulta #${d.id} • Receta #${d.receta}`,
-                    modalRecetaMeta: `Paciente: ${d.paciente} | Fecha: ${d.fecha}`,
+                    modalRecetaMeta: tieneMeta ? `Paciente: ${d.paciente || ''} | Fecha: ${d.fecha || ''}` : '',
+                    recetaTemp: d.temp || '',
+                    recetaSpo2: d.spo2 || '',
+                    recetaFr: d.fr || '',
+                    recetaPulso: d.pulso || '',
                     modalRecetaDiagnostico: `Diagnóstico: ${d.diagnostico}`
                 });
                 this.llenarTabla('modalRecetaDetalles', d.detalles, colsReceta);
-            },
-
-            modalHistorial: (d, b) => {
-                if (!b) return;
-                this.textos({
-                    modalHistorialTitulo: `Consulta #${d.id} • Receta #${d.receta}`,
-                    histTemp: d.temp,
-                    histSpo2: d.spo2,
-                    histFr: d.fr,
-                    histPulso: d.pulso,
-                    modalHistorialDiagnostico: `Diagnóstico: ${d.diagnostico}`
-                });
-                this.llenarTabla('modalHistorialDetalles', d.detalles, colsReceta);
             },
 
             modalUsuario: (d) => {
@@ -90,6 +88,7 @@ class GestorModales {
                     estado_usuario: d.estado || 'activo',
                     contrasena: ''
                 });
+                this.textos({ modalUsuarioLabel: d.id ? `Editar Usuario #${d.id}` : 'Crear Nuevo Usuario' });
                 const pass = document.getElementById('contrasena');
                 if (pass) pass.required = !d.id;
             },
@@ -243,7 +242,7 @@ class AppConsultorio {
             ['#diagnostico', textoMin(5, 1000)],
             ['.campo-medico-req', requerido('Selecciona un médico.')],
             ['#id_paciente', requerido('Selecciona un paciente.')],
-            ['#hora_solo', requerido('Selecciona una hora.')],
+            ['.campo-hora-req', requerido('Selecciona una hora.')],
             ['.campo-fecha-nac', (el, blur) => {
                 if (!el.value) return blur ? 'Selecciona la fecha de nacimiento.' : '';
                 if (el.max && el.value > el.max) return 'La fecha no puede ser futura.';
@@ -303,12 +302,48 @@ class AppConsultorio {
     }
 
     iniciarAtajoPacienteConsulta() {
-        document.getElementById('id_paciente')?.addEventListener('change', function () {
-            if (this.value !== '__nuevo__') return;
-            this.value = '';
-            const modalEl = document.getElementById('modalNuevoPacienteConsulta');
-            if (modalEl && typeof bootstrap !== 'undefined') {
-                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        const selectPac = document.getElementById('id_paciente');
+        if (!selectPac || !document.getElementById('diagnostico')) return;
+
+        const buscarCita = document.getElementById('buscarCitaAsociada');
+        const hiddenCita = document.getElementById('id_cita');
+        const menuCitas = document.getElementById('menuCitasAsociadas');
+        if (buscarCita && menuCitas) {
+            const filtrarMenu = () => {
+                const txt = buscarCita.value.toLowerCase().trim();
+                if (!txt && hiddenCita) hiddenCita.value = '';
+                menuCitas.querySelectorAll('.item-cita-opcion').forEach(btn => {
+                    const coincide = !txt || !btn.dataset.id || btn.textContent.toLowerCase().includes(txt);
+                    btn.classList.toggle('d-none', !coincide);
+                });
+                menuCitas.classList.add('show');
+            };
+
+            buscarCita.addEventListener('focus', filtrarMenu);
+            buscarCita.addEventListener('input', filtrarMenu);
+            menuCitas.addEventListener('click', (e) => {
+                const btn = e.target.closest('.item-cita-opcion');
+                if (!btn) return;
+                if (hiddenCita) hiddenCita.value = btn.dataset.id || '';
+                buscarCita.value = btn.dataset.texto || '';
+                menuCitas.classList.remove('show');
+            });
+            document.addEventListener('click', (e) => {
+                if (!buscarCita.contains(e.target) && !menuCitas.contains(e.target)) {
+                    menuCitas.classList.remove('show');
+                }
+            });
+        }
+
+        selectPac.addEventListener('change', function () {
+            if (this.value === '__nuevo__') {
+                this.value = '';
+                const modalEl = document.getElementById('modalNuevoPacienteConsulta');
+                if (modalEl && typeof bootstrap !== 'undefined') {
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                }
+            } else if (this.value) {
+                window.location.href = `consultas.php?id_paciente=${encodeURIComponent(this.value)}`;
             }
         });
     }
@@ -317,13 +352,18 @@ class AppConsultorio {
         const slots = document.querySelectorAll('.btn-slot-libre');
         if (!slots.length) return;
         const inputFecha = document.getElementById('fecha_agenda');
+        const selectHora = document.getElementById('hora_agenda');
         const selectPac = document.getElementById('id_paciente_agenda');
 
         slots.forEach(btn => {
             btn.addEventListener('click', () => {
                 slots.forEach(b => b.classList.remove('border-primary', 'shadow-sm'));
                 btn.classList.add('border-primary', 'shadow-sm');
-                if (inputFecha && btn.dataset.fechaHora) inputFecha.value = btn.dataset.fechaHora;
+                if (btn.dataset.fechaHora) {
+                    const [fechaParte = '', horaParte = ''] = btn.dataset.fechaHora.split('T');
+                    if (inputFecha && fechaParte) inputFecha.value = fechaParte;
+                    if (selectHora && horaParte) selectHora.value = horaParte.slice(0, 5);
+                }
                 selectPac?.focus();
             });
         });
@@ -343,14 +383,20 @@ class AppConsultorio {
         new FiltroTabla({
             tablaId: 'tablaPacientes',
             buscarId: 'filtroBuscarPaciente',
-            selectIds: ['filtroMedicoPaciente', 'filtroAlergiaPaciente'],
+            selectIds: ['filtroMedicoPaciente', 'filtroAlergiaPaciente', 'filtroEstadoPaciente'],
             limpiarId: 'btnLimpiarPacientes',
-            coincide: (fila, txt, [med, aler]) =>
+            coincide: (fila, txt, [med, aler, est]) =>
                 (!txt || (fila.dataset.busqueda || '').includes(txt)) &&
                 (!med || (fila.dataset.medico || '') === med) &&
-                (!aler || (fila.dataset.alergia || '') === aler)
+                (!aler || (fila.dataset.alergia || '') === aler) &&
+                (!est || (fila.dataset.estado || '') === est)
         });
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => new AppConsultorio().iniciar());
+window.addEventListener('pageshow', (e) => {
+    if (e.persisted) {
+        window.location.reload();
+    }
+});

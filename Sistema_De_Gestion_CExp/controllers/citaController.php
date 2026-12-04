@@ -2,19 +2,23 @@
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../models/cita.php';
+require_once __DIR__ . '/../models/medico.php';
+require_once __DIR__ . '/../models/paciente.php';
 
-function crearModeloCita()
+function obtenerModelosCita()
 {
-    return new cita((new Database())->getConnection());
+    $db = (new Database())->getConnection();
+    return [new cita($db), new medico($db), new paciente($db), $db];
 }
 
 function obtenerDatosCitas()
 {
-    $citaModel = crearModeloCita();
+    [$citaModel, $medicoModel, , $db] = obtenerModelosCita();
+    $id_medico_sesion = obtenerIdMedicoSesion($db);
 
-    $citas_bd  = $citaModel->obtenerCitas();
-    $medicos   = $citaModel->obtenerMedicos();
-    $pacientes = $citaModel->obtenerPacientes();
+    $citas_bd  = $citaModel->obtenerCitas($id_medico_sesion);
+    $medicos   = $medicoModel->listar($id_medico_sesion);
+    $pacientes = $citaModel->obtenerPacientes($id_medico_sesion);
 
     $eventos_citas = [];
     foreach ($citas_bd as $c) {
@@ -34,19 +38,20 @@ function obtenerDatosCitas()
     return [
         'medicos'             => $medicos,
         'pacientes_recientes' => $pacientes,
-        'citas_bd'            => $citas_bd,
         'eventos_citas'       => $eventos_citas,
+        'id_medico_sesion'    => $id_medico_sesion,
     ];
 }
 
 function obtenerDatosAgenda($id_medico = 0, $fecha = '')
 {
-    $citaModel = crearModeloCita();
+    [$citaModel, $medicoModel, , $db] = obtenerModelosCita();
+    $id_medico_sesion = obtenerIdMedicoSesion($db);
 
-    $medicos_lista   = $citaModel->obtenerMedicos();
-    $pacientes_lista = $citaModel->obtenerPacientes();
+    $medicos_lista   = $medicoModel->listar($id_medico_sesion);
+    $pacientes_lista = $citaModel->obtenerPacientes($id_medico_sesion);
 
-    $id_medico_seleccionado = (int)$id_medico;
+    $id_medico_seleccionado = $id_medico_sesion !== 0 ? $id_medico_sesion : (int)$id_medico;
     if ($id_medico_seleccionado <= 0 && !empty($medicos_lista)) {
         $id_medico_seleccionado = (int)$medicos_lista[0]['id_medico'];
     }
@@ -65,12 +70,14 @@ function obtenerDatosAgenda($id_medico = 0, $fecha = '')
         'id_medico_seleccionado' => $id_medico_seleccionado,
         'fecha_seleccionada'     => $fecha_seleccionada,
         'citas_por_hora'         => $citas_por_hora,
+        'id_medico_sesion'       => $id_medico_sesion,
     ];
 }
 
 if (basename($_SERVER['PHP_SELF']) === 'citaController.php') {
-    $citaModel       = crearModeloCita();
-    $estados_validos = ['programada', 'confirmada', 'concluida', 'cancelada'];
+    [$citaModel, , $pacienteModel, $db] = obtenerModelosCita();
+    $id_medico_sesion = obtenerIdMedicoSesion($db);
+    $estados_validos  = ['programada', 'confirmada', 'concluida', 'cancelada'];
 
     if ($_SERVER["REQUEST_METHOD"] === "POST") {
         verificarCsrf();
@@ -79,6 +86,14 @@ if (basename($_SERVER['PHP_SELF']) === 'citaController.php') {
         if (($_POST['accion'] ?? '') === 'eliminar') {
             $id_cita = (int)($_POST['id'] ?? 0);
             if ($id_cita > 0) {
+                $cita_elim = $citaModel->get($id_cita);
+                if (!$cita_elim) {
+                    redirigir('../views/citas.php', 'error', 'La cita no existe.');
+                }
+                exigirPacienteDelMedico($pacienteModel, $cita_elim['id_paciente'], $id_medico_sesion, '../views/citas.php', 'No tienes permiso para eliminar esta cita.');
+                if ($cita_elim['estado'] === 'concluida') {
+                    redirigir('../views/citas.php', 'error', 'No se puede eliminar una cita que ya fue concluida en consulta.');
+                }
                 $citaModel->delete($id_cita);
                 redirigir('../views/citas.php', 'mensaje', 'Cita eliminada correctamente.');
             }
@@ -103,6 +118,8 @@ if (basename($_SERVER['PHP_SELF']) === 'citaController.php') {
             redirigir($destinoBase, 'error', 'Debes seleccionar un paciente y una fecha válida.');
         }
 
+        exigirPacienteDelMedico($pacienteModel, $id_paciente, $id_medico_sesion, $destinoBase, 'No tienes permiso para agendar citas a este paciente.');
+
         $hoy = date('Y-m-d');
         $fecha_dia = date('Y-m-d', strtotime($fecha));
         if ($id_cita === 0 && $fecha_dia <= $hoy) {
@@ -110,7 +127,11 @@ if (basename($_SERVER['PHP_SELF']) === 'citaController.php') {
         }
         if ($id_cita > 0) {
             $cita_actual = $citaModel->get($id_cita);
-            $fecha_actual_dia = $cita_actual ? date('Y-m-d', strtotime($cita_actual['fecha'])) : '';
+            if (!$cita_actual) {
+                redirigir($destinoBase, 'error', 'La cita seleccionada no existe.');
+            }
+            exigirPacienteDelMedico($pacienteModel, $cita_actual['id_paciente'], $id_medico_sesion, $destinoBase, 'No tienes permiso para modificar esta cita.');
+            $fecha_actual_dia = date('Y-m-d', strtotime($cita_actual['fecha']));
             if ($fecha_dia !== $fecha_actual_dia && $fecha_dia <= $hoy) {
                 redirigir($destinoBase, 'error', 'No se puede reprogramar una cita para el mismo día ni fechas pasadas.');
             }
@@ -130,4 +151,3 @@ if (basename($_SERVER['PHP_SELF']) === 'citaController.php') {
 
     redirigir('../views/citas.php');
 }
-?>

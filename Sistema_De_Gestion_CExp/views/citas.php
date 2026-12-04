@@ -16,12 +16,7 @@ $datos_citas         = obtenerDatosCitas();
 $medicos             = $datos_citas['medicos'] ?? [];
 $pacientes_recientes = $datos_citas['pacientes_recientes'] ?? [];
 $eventos_citas       = $datos_citas['eventos_citas'] ?? [];
-$estados_cita        = [
-    'programada' => 'bg-warning-subtle text-warning-emphasis',
-    'confirmada' => 'bg-primary-subtle text-primary-emphasis',
-    'concluida'  => 'bg-success-subtle text-success-emphasis',
-    'cancelada'  => 'bg-danger-subtle text-danger-emphasis',
-];
+$estados_cita        = clasesEstadoCita();
 ?>
 
 <!-- SECCIÓN PRINCIPAL DE CITAS -->
@@ -102,7 +97,11 @@ $estados_cita        = [
     </nav>
 
     <!-- Contenedor de Calendario -->
-    <div id="calendar" class="d-none" data-eventos='<?= htmlspecialchars(json_encode($eventos_citas, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>'></div>
+    <div id="calendar" class="d-none"
+         data-eventos='<?= htmlspecialchars(json_encode($eventos_citas, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>'
+         data-estados='<?= htmlspecialchars(json_encode($estados_cita, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>'
+         data-slot-min="08:00:00"
+         data-slot-max="20:30:00"></div>
 
     <!-- Contenedor de Lista -->
     <div id="vistaListaCitas" class="table-responsive" style="max-height: 540px; overflow-y: auto;">
@@ -136,7 +135,7 @@ $estados_cita        = [
                             <td class="ps-3 fw-medium text-secondary">#<?= (int)$ev['id'] ?></td>
                             <td class="fw-semibold"><?= htmlspecialchars($ev['title']) ?></td>
                             <td class="text-secondary small"><?= htmlspecialchars($ev['extendedProps']['medico']) ?></td>
-                            <td><time><?= date('d/m/Y H:i', strtotime($ev['start'])) ?></time></td>
+                            <td><time><?= htmlspecialchars(formatearFecha($ev['start'], 'd/m/Y H:i')) ?></time></td>
                             <td><span class="badge <?= $badgeClase ?>"><?= ucfirst(htmlspecialchars($est)) ?></span></td>
                             <td class="text-end pe-3">
                                 <?php if (tienePermiso('add_date')): ?>
@@ -197,23 +196,19 @@ $estados_cita        = [
                 <div class="row g-3 mb-3">
                     <div class="col-7">
                         <label for="fecha_solo" class="form-label fw-semibold small">Fecha</label>
+                        <?php $min_cita = fechaMinimaCita(); ?>
                         <input type="date" name="fecha_solo" id="fecha_solo" class="form-control"
-                               data-min-manana="<?= date('Y-m-d', strtotime('+1 day')) ?>"
-                               min="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
+                               data-min-manana="<?= $min_cita ?>"
+                               min="<?= $min_cita ?>" required>
                         <div class="invalid-feedback"></div>
                     </div>
                     <div class="col-5">
-                        <label for="hora_solo" class="form-label fw-semibold small">Hora</label>
-                        <select name="hora_solo" id="hora_solo" class="form-select" required>
-                            <option value="" selected disabled>Hora...</option>
-                            <?php for ($h = 8; $h <= 20; $h++):
-                                foreach (['00', '30'] as $min_str):
-                                    if ($h === 20 && $min_str === '30') continue;
-                                    $hora_val = sprintf('%02d:%s', $h, $min_str);
-                            ?>
-                                <option value="<?= $hora_val ?>"><?= $hora_val ?> hrs</option>
-                            <?php endforeach; endfor; ?>
-                        </select>
+                        <label for="hora_solo" class="form-label fw-semibold small">Hora (24h)</label>
+                        <?php
+                        $select_hora_id    = 'hora_solo';
+                        $select_hora_valor = '';
+                        require __DIR__ . '/../templatesReutilizables/select_hora.php';
+                        ?>
                         <div class="invalid-feedback"></div>
                     </div>
                     <small class="text-muted mt-1">Solo se permiten citas nuevas a partir de mañana.</small>

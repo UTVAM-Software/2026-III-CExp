@@ -17,17 +17,22 @@ class paciente extends Modelo
                     p.fecha_nacimiento,
                     COALESCE(p.alergia, '') AS alergia,
                     COALESCE(p.contacto, '') AS contacto,
+                    COALESCE(p.estado, 'activo') AS estado,
                     CONCAT(m.nombre, ' ', m.apellido_paterno) AS medico_nombre"
             . ($extraSelect !== '' ? ",\n                    {$extraSelect}" : '') . "
                 FROM {$this->tabla} p
                 INNER JOIN medico m ON p.id_medico = m.id_medico";
     }
 
-    public function listarConFiltros($buscar = '', $id_medico = 0, $alergia = '')
+    public function listarConFiltros($buscar = '', $id_medico = 0, $alergia = '', $solo_activos = false)
     {
         $condiciones = [];
         $types       = '';
         $params      = [];
+
+        if ($solo_activos) {
+            $condiciones[] = "p.estado = 'activo'";
+        }
 
         $buscar = trim($buscar);
         if ($buscar !== '') {
@@ -37,12 +42,7 @@ class paciente extends Modelo
             array_push($params, $like, $like, $like, $like, $like);
         }
 
-        $id_medico = (int)$id_medico;
-        if ($id_medico > 0) {
-            $condiciones[] = "p.id_medico = ?";
-            $types .= 'i';
-            $params[] = $id_medico;
-        }
+        $this->filtroMedico('p', $id_medico, $condiciones, $types, $params);
 
         if ($alergia === 'con_alergia') {
             $condiciones[] = "(p.alergia IS NOT NULL AND TRIM(p.alergia) <> '')";
@@ -51,43 +51,63 @@ class paciente extends Modelo
         }
 
         $where = !empty($condiciones) ? 'WHERE ' . implode(' AND ', $condiciones) : '';
-        $query = $this->consulta_base_con_medico("COALESCE(MAX(a.notas), '') AS antecedentes") . "
-                LEFT JOIN antecedentes a ON p.id_paciente = a.id_paciente
+        $subAntecedente = "COALESCE((SELECT a.notas FROM antecedentes a WHERE a.id_paciente = p.id_paciente ORDER BY a.id_antecedente DESC LIMIT 1), '') AS antecedentes";
+        $query = $this->consulta_base_con_medico($subAntecedente) . "
                 {$where}
-                GROUP BY p.id_paciente, p.id_medico, p.nombre, p.apellido_paterno, p.apellido_materno,
-                p.fecha_nacimiento, p.alergia, p.contacto, m.nombre, m.apellido_paterno
                 ORDER BY p.id_paciente ASC";
 
         return $this->obtenerTodos($query, $types, $params);
     }
 
-    public function obtenerMedicos()
+    public function perteneceAMedico($id_paciente, $id_medico)
     {
-        return $this->obtenerTodos("SELECT id_medico, CONCAT(nombre, ' ', apellido_paterno) AS nombre_completo FROM medico ORDER BY nombre ASC");
+        $id_medico = (int)$id_medico;
+        if ($id_medico === 0) {
+            return true;
+        }
+        $fila = $this->obtenerUno(
+            "SELECT id_paciente FROM {$this->tabla} WHERE {$this->pk} = ? AND id_medico = ? LIMIT 1",
+            'ii',
+            [(int)$id_paciente, $id_medico]
+        );
+        return (bool)$fila;
     }
 
-    public function crearPaciente($id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto)
+    public function crearPaciente($id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto, $estado = 'activo')
     {
-        $query = "INSERT INTO {$this->tabla} (id_medico, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, alergia, contacto)
-                VALUES (?, ?, ?, ?, ?, ?, ?)";
-        $this->ejecutar($query, 'issssss', [(int)$id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto]);
+        $estadoValido = ($estado === 'inactivo') ? 'inactivo' : 'activo';
+        $query = "INSERT INTO {$this->tabla} (id_medico, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, alergia, contacto, estado)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        $this->ejecutar($query, 'isssssss', [(int)$id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto, $estadoValido]);
         return (int)$this->conn->insert_id;
     }
 
-    public function actualizarPaciente($id_paciente, $id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto)
+    public function actualizarPaciente($id_paciente, $id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto, $estado = 'activo')
     {
+        $estadoValido = ($estado === 'inactivo') ? 'inactivo' : 'activo';
         $query = "UPDATE {$this->tabla}
                 SET id_medico = ?, nombre = ?, apellido_paterno = ?, apellido_materno = ?,
-                fecha_nacimiento = ?, alergia = ?, contacto = ?
+                fecha_nacimiento = ?, alergia = ?, contacto = ?, estado = ?
                 WHERE {$this->pk} = ?";
-        $this->ejecutar($query, 'issssssi', [(int)$id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto, (int)$id_paciente]);
+        $this->ejecutar($query, 'isssssssi', [(int)$id_medico, $nombre, $apellido_paterno, $apellido_materno, $fecha_nacimiento, $alergia, $contacto, $estadoValido, (int)$id_paciente]);
+        return true;
+    }
+
+    public function cambiarEstado($id_paciente, $estado)
+    {
+        $estadoValido = ($estado === 'inactivo') ? 'inactivo' : 'activo';
+        $this->ejecutar("UPDATE {$this->tabla} SET estado = ? WHERE {$this->pk} = ?", 'si', [$estadoValido, (int)$id_paciente]);
         return true;
     }
 
     public function guardarAntecedentes($id_paciente, $notas)
     {
         $id_paciente = (int)$id_paciente;
-        $existente = $this->obtenerUno("SELECT id_antecedente FROM antecedentes WHERE id_paciente = ? LIMIT 1", 'i', [$id_paciente]);
+        $existente = $this->obtenerUno(
+            "SELECT id_antecedente FROM antecedentes WHERE id_paciente = ? ORDER BY id_antecedente DESC LIMIT 1",
+            'i',
+            [$id_paciente]
+        );
 
         if ($existente) {
             $this->ejecutar("UPDATE antecedentes SET notas = ? WHERE id_antecedente = ?", 'si', [$notas, (int)$existente['id_antecedente']]);
@@ -104,10 +124,14 @@ class paciente extends Modelo
         return (int)$this->conn->insert_id;
     }
 
-    public function obtenerPorIdConMedico($id_paciente)
+    public function obtenerPorIdConMedico($id_paciente, $id_medico = 0)
     {
-        $query = $this->consulta_base_con_medico() . " WHERE p.id_paciente = ? LIMIT 1";
-        return $this->obtenerUno($query, 'i', [(int)$id_paciente]);
+        $conds  = ['p.id_paciente = ?'];
+        $types  = 'i';
+        $params = [(int)$id_paciente];
+        $this->filtroMedico('p', $id_medico, $conds, $types, $params);
+        $query = $this->consulta_base_con_medico() . ' WHERE ' . implode(' AND ', $conds) . ' LIMIT 1';
+        return $this->obtenerUno($query, $types, $params);
     }
 
     public function obtenerAntecedentes($id_paciente)

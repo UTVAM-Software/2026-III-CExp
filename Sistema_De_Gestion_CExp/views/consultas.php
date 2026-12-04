@@ -1,37 +1,27 @@
 <?php
 require_once '../config/auth.php';
+requerirPermiso('add_consultation', '../views/reportes.php');
 require_once '../controllers/consultaController.php';
 
 $titulo_pagina = 'Consultas Médicas - CEx+';
 $pagina_activa = 'consultas';
 
-if (empty($vista)) {
+if (!defined('EN_PLANTILLA_BASE')) {
     $vista = __FILE__;
-    require __DIR__ . '/../templatesReutilizables/template.base.php';
+    require_once '../templatesReutilizables/template.base.php';
     return;
 }
 
 $datos_consultas     = obtenerDatosConsultas($_GET['id_paciente'] ?? 0, $_GET['id_cita'] ?? 0);
 $pacientes_lista     = $datos_consultas['pacientes_lista'] ?? [];
 $medicos_lista       = $datos_consultas['medicos_lista'] ?? [];
-$citas_pendientes    = $datos_consultas['citas_pendientes'] ?? [];
+$citas_paciente      = $datos_consultas['citas_paciente'] ?? [];
 $cita_seleccionada   = $datos_consultas['cita_seleccionada'] ?? null;
 $paciente_actual     = $datos_consultas['paciente_actual'] ?? null;
 $consultas_recientes = $datos_consultas['consultas_recientes'] ?? [];
 
-$signos_vitales = [
-    ['id' => 'temperatura',             'label' => 'Temperatura (°C)',    'step' => '0.01', 'min' => '34.00', 'max' => '43.00', 'placeholder' => '36.50'],
-    ['id' => 'saturacion_oxigeno',      'label' => 'Saturación O₂ (%)',   'step' => '1',    'min' => '50',    'max' => '100',   'placeholder' => '98'],
-    ['id' => 'frecuencia_respiratoria', 'label' => 'Frec. Respiratoria',  'step' => '1',    'min' => '8',     'max' => '60',    'placeholder' => '16'],
-    ['id' => 'pulso_cardiaco',          'label' => 'Pulso Cardíaco (lpm)','step' => '1',    'min' => '30',    'max' => '220',   'placeholder' => '72'],
-];
-
-$columnas_medicamento = [
-    ['name' => 'medicamento', 'max' => 100, 'placeholder' => 'Ej. Paracetamol 500 mg'],
-    ['name' => 'dosis',       'max' => 50,  'placeholder' => 'Ej. 1 tableta'],
-    ['name' => 'frecuencia',  'max' => 50,  'placeholder' => 'Ej. Cada 8 h'],
-    ['name' => 'duracion',    'max' => 50,  'placeholder' => 'Ej. 5 días'],
-];
+$signos_vitales       = consulta::LIMITES_SIGNOS;
+$columnas_medicamento = consulta::LIMITES_MEDICAMENTO;
 ?>
 
 <header class="d-flex justify-content-between align-items-center mb-4">
@@ -40,8 +30,8 @@ $columnas_medicamento = [
         <p class="text-muted small mb-0">Registro de signos vitales, diagnóstico y receta médica</p>
     </div>
     <?php if (!empty($paciente_actual['id_paciente'])): ?>
-        <a href="historial.php?id_paciente=<?= (int)$paciente_actual['id_paciente'] ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-            <i class="bi bi-journal-medical me-1"></i> Ver Expediente
+        <a href="pacientes.php?historial=<?= (int)$paciente_actual['id_paciente'] ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+            <i class="bi bi-journal-medical me-1"></i> Ver expediente y antecedentes
         </a>
     <?php endif; ?>
 </header>
@@ -62,10 +52,14 @@ $columnas_medicamento = [
                         </span>
                     <?php endif; ?>
                     <h5 class="fw-bold mb-1 text-dark">
-                        <?= htmlspecialchars(trim(($paciente_actual['nombre'] ?? '') . ' ' . ($paciente_actual['apellido_paterno'] ?? '') . ' ' . ($paciente_actual['apellido_materno'] ?? ''))) ?>
+                        <?= htmlspecialchars(nombreCompleto($paciente_actual)) ?>
                     </h5>
                     <p class="text-muted small d-flex flex-wrap gap-3 mb-0">
-                        <span><i class="bi bi-calendar-event me-1"></i>Nac.: <?= htmlspecialchars($paciente_actual['fecha_nacimiento'] ?? 'No registrado') ?></span>
+                        <?php $edad_consulta = calcularEdad($paciente_actual['fecha_nacimiento'] ?? ''); ?>
+                        <span>
+                            <i class="bi bi-calendar-event me-1"></i>Nac.: <?= htmlspecialchars(formatearFecha($paciente_actual['fecha_nacimiento'] ?? '', 'd/m/Y', 'No registrado')) ?>
+                            <?= $edad_consulta !== null ? "({$edad_consulta} años)" : '' ?>
+                        </span>
                         <span><i class="bi bi-telephone me-1"></i>Contacto: <?= htmlspecialchars($paciente_actual['contacto'] ?? 'N/A') ?></span>
                     </p>
                 </div>
@@ -107,7 +101,7 @@ $columnas_medicamento = [
                         <option value="">Seleccione un paciente...</option>
                         <?php foreach ($pacientes_lista as $pac): ?>
                             <option value="<?= (int)$pac['id_paciente'] ?>" <?= ((int)($paciente_actual['id_paciente'] ?? 0) === (int)$pac['id_paciente']) ? 'selected' : '' ?>>
-                                <?= htmlspecialchars(trim($pac['nombre'] . ' ' . $pac['apellido_paterno'] . ' ' . $pac['apellido_materno'])) ?>
+                                <?= htmlspecialchars(nombreCompleto($pac)) ?>
                             </option>
                         <?php endforeach; ?>
                         <?php if (tienePermiso('add_patient')): ?>
@@ -122,16 +116,43 @@ $columnas_medicamento = [
                 </div>
             </div>
 
-            <div class="mb-3">
-                <label for="id_cita" class="form-label small fw-semibold">Cita asociada (opcional)</label>
-                <select id="id_cita" name="id_cita" class="form-select">
-                    <option value="">Consulta sin cita previa</option>
-                    <?php foreach ($citas_pendientes as $cita): ?>
-                        <option value="<?= (int)$cita['id_cita'] ?>" <?= ((int)($cita_seleccionada['id_cita'] ?? 0) === (int)$cita['id_cita']) ? 'selected' : '' ?>>
-                            #<?= (int)$cita['id_cita'] ?> - <?= htmlspecialchars($cita['paciente_nombre']) ?> (<?= htmlspecialchars(date('d/m H:i', strtotime($cita['fecha']))) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+            <div class="mb-3 position-relative">
+                <label for="buscarCitaAsociada" class="form-label small fw-semibold">Cita asociada (opcional)</label>
+                <?php
+                $texto_cita_actual = '';
+                if ($cita_seleccionada) {
+                    foreach ($citas_paciente as $cp) {
+                        if ((int)$cp['id_cita'] === (int)$cita_seleccionada['id_cita']) {
+                            $texto_cita_actual = date('d/m/Y H:i', strtotime($cp['fecha'])) . ' — ' . ucfirst($cp['estado']);
+                            break;
+                        }
+                    }
+                }
+                ?>
+                <input type="hidden" id="id_cita" name="id_cita" value="<?= (int)($cita_seleccionada['id_cita'] ?? 0) ?: '' ?>">
+                <input type="search" id="buscarCitaAsociada" class="form-control"
+                       placeholder="<?= $paciente_actual ? 'Consulta sin cita previa' : 'Selecciona primero un paciente...' ?>"
+                       value="<?= htmlspecialchars($texto_cita_actual) ?>"
+                       <?= $paciente_actual ? '' : 'disabled' ?>
+                       autocomplete="off">
+                <div id="menuCitasAsociadas" class="dropdown-menu w-100 shadow-sm overflow-auto" style="max-height: 220px;">
+                    <button type="button" class="dropdown-item small item-cita-opcion" data-id="" data-texto="">
+                        Consulta sin cita previa
+                    </button>
+                    <?php if (empty($citas_paciente)): ?>
+                        <span class="dropdown-item-text small text-muted">Este paciente no tiene citas registradas.</span>
+                    <?php else: ?>
+                        <?php foreach ($citas_paciente as $cita):
+                            $etiqueta_cita = date('d/m/Y H:i', strtotime($cita['fecha'])) . ' — ' . ucfirst($cita['estado']);
+                        ?>
+                            <button type="button" class="dropdown-item small item-cita-opcion"
+                                    data-id="<?= (int)$cita['id_cita'] ?>"
+                                    data-texto="<?= htmlspecialchars($etiqueta_cita) ?>">
+                                <?= htmlspecialchars($etiqueta_cita) ?>
+                            </button>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <div class="row g-2 mb-3">
@@ -141,15 +162,20 @@ $columnas_medicamento = [
                 </div>
                 <div class="col-5">
                     <label for="hora_consulta_solo" class="form-label small fw-semibold">Hora (24h)</label>
-                    <input type="time" id="hora_consulta_solo" name="hora_solo" class="form-control" value="<?= htmlspecialchars(date('H:i')) ?>" required>
+                    <?php
+                    $select_hora_id    = 'hora_consulta_solo';
+                    $select_hora_valor = date('H:i');
+                    require __DIR__ . '/../templatesReutilizables/select_hora.php';
+                    ?>
+                    <div class="invalid-feedback"></div>
                 </div>
             </div>
 
             <div class="row g-3">
-                <?php foreach ($signos_vitales as $sv): ?>
+                <?php foreach ($signos_vitales as $campo_sv => $sv): ?>
                     <div class="col-6">
-                        <label for="<?= $sv['id'] ?>" class="form-label small fw-semibold"><?= $sv['label'] ?></label>
-                        <input type="number" id="<?= $sv['id'] ?>" name="<?= $sv['id'] ?>" class="form-control campo-signo-vital"
+                        <label for="<?= $campo_sv ?>" class="form-label small fw-semibold"><?= $sv['etiqueta'] ?></label>
+                        <input type="number" id="<?= $campo_sv ?>" name="<?= $campo_sv ?>" class="form-control campo-signo-vital"
                                step="<?= $sv['step'] ?>" min="<?= $sv['min'] ?>" max="<?= $sv['max'] ?>"
                                placeholder="<?= $sv['placeholder'] ?>" required>
                         <div class="invalid-feedback"></div>
@@ -245,7 +271,7 @@ $columnas_medicamento = [
                     </tr>
                 <?php else: ?>
                     <?php foreach ($consultas_recientes as $cons):
-                        $fecha_fmt = date('d/m/Y H:i', strtotime($cons['fecha']));
+                        $fecha_fmt = formatearFecha($cons['fecha'], 'd/m/Y H:i');
                     ?>
                         <tr>
                             <td class="small text-nowrap"><time><?= htmlspecialchars($fecha_fmt) ?></time></td>
@@ -277,35 +303,7 @@ $columnas_medicamento = [
     </div>
 </section>
 
-<!-- Modal único reutilizable para detalle de receta -->
-<div class="modal fade" id="modalReceta" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <article class="modal-content border-0 shadow rounded-4">
-            <header class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold" id="modalRecetaTitulo"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </header>
-            <div class="modal-body p-4">
-                <p class="small text-muted mb-2" id="modalRecetaMeta"></p>
-                <p class="p-3 rounded-3 bg-light mb-3 small" id="modalRecetaDiagnostico"></p>
-                <h6 class="fw-bold small mb-2">Medicamentos recetados</h6>
-                <div class="table-responsive">
-                    <table class="table table-sm table-bordered mb-0 small">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Medicamento</th>
-                                <th>Dosis</th>
-                                <th>Frecuencia</th>
-                                <th>Duración</th>
-                            </tr>
-                        </thead>
-                        <tbody id="modalRecetaDetalles"></tbody>
-                    </table>
-                </div>
-            </div>
-        </article>
-    </div>
-</div>
+<?php require __DIR__ . '/../templatesReutilizables/modal_receta.php'; ?>
 
 <?php if (tienePermiso('add_patient')): ?>
 <!-- Modal acceso rápido: Registrar Nuevo Paciente desde Consultas -->

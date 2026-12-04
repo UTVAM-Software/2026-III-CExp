@@ -7,22 +7,33 @@ document.addEventListener('DOMContentLoaded', function () {
     let todosLosEventos = [];
     try { todosLosEventos = JSON.parse(calendarEl.dataset.eventos || '[]'); } catch { todosLosEventos = []; }
 
-    const badgeClases = {
+    const escaparHtml = (texto) => String(texto ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
+    let badgeClases = {
         concluida:  'bg-success-subtle text-success-emphasis',
-        completada: 'bg-success-subtle text-success-emphasis',
         confirmada: 'bg-primary-subtle text-primary-emphasis',
         programada: 'bg-warning-subtle text-warning-emphasis',
         cancelada:  'bg-danger-subtle text-danger-emphasis'
     };
+    try {
+        if (calendarEl.dataset.estados) {
+            badgeClases = JSON.parse(calendarEl.dataset.estados);
+        }
+    } catch { /* usar respaldo por defecto */ }
 
     const calendar = new FullCalendar.Calendar(calendarEl, {
         initialView: 'timeGridWeek',
         locale: 'es',
         firstDay: 1,
         hiddenDays: [0, 6],
-        slotMinTime: '08:00:00',
-        slotMaxTime: '18:00:00',
-        slotDuration: '01:00:00',
+        slotMinTime: calendarEl.dataset.slotMin || '08:00:00',
+        slotMaxTime: calendarEl.dataset.slotMax || '20:30:00',
+        slotDuration: '00:30:00',
         slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
         allDaySlot: false,
@@ -50,38 +61,43 @@ document.addEventListener('DOMContentLoaded', function () {
                 <menu class="d-flex gap-1 m-0 p-0 flex-shrink-0">
                     <button type="button" class="btn btn-sm p-0 border-0 text-primary" title="Editar cita"
                         data-bs-toggle="modal" data-bs-target="#modalCita"
-                        data-id="${arg.event.id}" data-paciente="${props.id_paciente}"
-                        data-fecha="${fechaIso}" data-estado="${estado}">
+                        data-id="${escaparHtml(arg.event.id)}" data-paciente="${escaparHtml(props.id_paciente)}"
+                        data-fecha="${escaparHtml(fechaIso)}" data-estado="${escaparHtml(estado)}">
                         <i class="bi bi-pencil"></i>
                     </button>
                     <button type="button" class="btn btn-sm p-0 border-0 text-danger" title="Eliminar cita"
                         data-bs-toggle="modal" data-bs-target="#modalEliminarCita"
-                        data-id="${arg.event.id}" data-paciente="${arg.event.title}">
+                        data-id="${escaparHtml(arg.event.id)}" data-paciente="${escaparHtml(arg.event.title)}">
                         <i class="bi bi-trash"></i>
                     </button>
                 </menu>` : '';
 
             const botonesRapidos = (esVistaDia && puedeEditarCitas && estado !== 'concluida') ? `
                 <button type="button" class="badge bg-white text-dark border border-secondary-subtle fw-normal"
-                    data-estado-rapido="confirmada" data-id="${arg.event.id}" data-paciente="${props.id_paciente}" data-fecha="${fechaIso}">
+                    data-estado-rapido="confirmada" data-id="${escaparHtml(arg.event.id)}" data-paciente="${escaparHtml(props.id_paciente)}" data-fecha="${escaparHtml(fechaIso)}">
                     <i class="bi bi-check-circle me-1 text-success"></i>Confirmar
                 </button>
                 <button type="button" class="badge bg-white text-danger border border-danger-subtle fw-normal"
-                    data-estado-rapido="cancelada" data-id="${arg.event.id}" data-paciente="${props.id_paciente}" data-fecha="${fechaIso}">
+                    data-estado-rapido="cancelada" data-id="${escaparHtml(arg.event.id)}" data-paciente="${escaparHtml(props.id_paciente)}" data-fecha="${escaparHtml(fechaIso)}">
                     <i class="bi bi-x-circle me-1"></i>Cancelar cita
                 </button>` : '';
+
+            const tituloEsc = escaparHtml(arg.event.title);
+            const medicoEsc = escaparHtml(props.medico || '');
+            const horaEsc = escaparHtml(arg.timeText);
+            const estadoEsc = escaparHtml(estado.charAt(0).toUpperCase() + estado.slice(1));
 
             contenedor.innerHTML = `
                 <header class="d-flex justify-content-between align-items-start gap-1">
                     <div class="text-truncate">
-                        <time class="small fw-bold text-primary-emphasis">${arg.timeText}</time>
-                        <span class="small fw-semibold text-dark">${esVistaDia ? '— ' + arg.event.title : ''}</span>
+                        <time class="small fw-bold text-primary-emphasis">${horaEsc}</time>
+                        <span class="small fw-semibold text-dark">${esVistaDia ? '— ' + tituloEsc : ''}</span>
                     </div>
                     ${accionesEditar}
                 </header>
-                <p class="small ${esVistaDia ? 'text-secondary' : 'text-dark fw-medium text-truncate'} mb-1">${esVistaDia ? (props.medico || '') : arg.event.title}</p>
+                <p class="small ${esVistaDia ? 'text-secondary' : 'text-dark fw-medium text-truncate'} mb-1">${esVistaDia ? medicoEsc : tituloEsc}</p>
                 <div class="d-flex flex-wrap align-items-center gap-1 mt-auto">
-                    <span class="badge ${claseBadge}">${estado.charAt(0).toUpperCase() + estado.slice(1)}</span>
+                    <span class="badge ${claseBadge}">${estadoEsc}</span>
                     ${botonesRapidos}
                 </div>
             `;

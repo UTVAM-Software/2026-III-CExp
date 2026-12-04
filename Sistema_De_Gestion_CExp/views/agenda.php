@@ -5,9 +5,9 @@ require_once '../controllers/citaController.php';
 $titulo_pagina = 'Agenda Médica - CEx+';
 $pagina_activa = 'agenda';
 
-if (empty($vista)) {
+if (!defined('EN_PLANTILLA_BASE')) {
     $vista = __FILE__;
-    require __DIR__ . '/../templatesReutilizables/template.base.php';
+    require_once '../templatesReutilizables/template.base.php';
     return;
 }
 
@@ -23,13 +23,13 @@ $turnos = [
         'titulo'  => 'Turno Matutino',
         'icono'   => 'bi-brightness-high text-warning',
         'rango'   => '09:00 - 13:00',
-        'bloques' => ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30'],
+        'bloques' => horariosConsultorio(9, 12, true),
     ],
     [
         'titulo'  => 'Turno Vespertino',
         'icono'   => 'bi-moon-stars text-primary',
         'rango'   => '15:00 - 19:00',
-        'bloques' => ['15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30'],
+        'bloques' => horariosConsultorio(15, 18, true),
     ],
 ];
 ?>
@@ -52,7 +52,10 @@ $turnos = [
     </form>
 </header>
 
-<?php $puede_agendar = tienePermiso('add_date'); ?>
+<?php
+$puede_agendar = tienePermiso('add_date');
+$slot_agendable = $puede_agendar && $fecha_seleccionada >= fechaMinimaCita();
+?>
 <div class="row g-4">
     <!-- Bloques visuales de disponibilidad basados en tabla cita -->
     <div class="<?= $puede_agendar ? 'col-8' : 'col-12' ?>">
@@ -60,7 +63,7 @@ $turnos = [
             <section class="bg-white p-4 rounded-4 shadow-sm <?= $idx === 0 ? 'mb-4' : '' ?>">
                 <header class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="fw-bold mb-0" style="color: #0d1b3e;">
-                        <i class="bi <?= $turno['icono'] ?> me-2"></i><?= $turno['titulo'] ?> (<time><?= htmlspecialchars(date('d/m/Y', strtotime($fecha_seleccionada))) ?></time>)
+                        <i class="bi <?= $turno['icono'] ?> me-2"></i><?= $turno['titulo'] ?> (<time><?= htmlspecialchars(formatearFecha($fecha_seleccionada)) ?></time>)
                     </h6>
                     <span class="badge bg-light text-dark border"><?= $turno['rango'] ?></span>
                 </header>
@@ -81,14 +84,14 @@ $turnos = [
                                 </article>
                             <?php else: ?>
                                 <button type="button"
-                                    class="<?= $puede_agendar ? 'btn-slot-libre' : '' ?> text-start w-100 p-3 rounded-3 border border-success border-opacity-25 bg-success bg-opacity-10 h-100"
+                                    class="<?= $slot_agendable ? 'btn-slot-libre' : '' ?> text-start w-100 p-3 rounded-3 border border-success border-opacity-25 bg-success bg-opacity-10 h-100"
                                     data-fecha-hora="<?= htmlspecialchars($fecha_seleccionada . 'T' . $hora) ?>"
-                                    <?= $puede_agendar ? 'title="Clic para agendar a las ' . htmlspecialchars($hora) . '"' : 'disabled' ?>>
+                                    <?= $slot_agendable ? 'title="Clic para agendar a las ' . htmlspecialchars($hora) . '"' : 'disabled' ?>>
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <time class="fw-bold small text-success"><?= htmlspecialchars($hora) ?></time>
                                         <span class="badge bg-success rounded-pill">Libre</span>
                                     </div>
-                                    <p class="small text-muted mb-0"><?= $puede_agendar ? 'Clic para elegir' : 'Horario disponible' ?></p>
+                                    <p class="small text-muted mb-0"><?= $slot_agendable ? 'Clic para elegir' : 'Horario disponible' ?></p>
                                 </button>
                             <?php endif; ?>
                         </div>
@@ -109,7 +112,6 @@ $turnos = [
             </header>
             <form action="../controllers/citaController.php" method="POST">
                 <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
-                <input type="hidden" name="accion" value="crear">
                 <input type="hidden" name="origen" value="agenda">
                 <input type="hidden" name="id_medico_filtro" value="<?= (int)$id_medico_seleccionado ?>">
 
@@ -125,15 +127,25 @@ $turnos = [
                     </select>
                 </div>
 
-                <div class="mb-3">
-                    <label for="fecha_agenda" class="form-label small fw-semibold">Fecha y hora de la cita</label>
-                    <?php
-                    $manana = date('Y-m-d', strtotime('+1 day'));
-                    $fecha_default_agenda = ($fecha_seleccionada > date('Y-m-d')) ? $fecha_seleccionada : $manana;
-                    ?>
-                    <input type="datetime-local" id="fecha_agenda" name="fecha" class="form-control"
-                           min="<?= $manana ?>T00:00"
-                           value="<?= htmlspecialchars($fecha_default_agenda . 'T09:00') ?>" required>
+                <?php
+                $manana = fechaMinimaCita();
+                $fecha_default_agenda = ($fecha_seleccionada > date('Y-m-d')) ? $fecha_seleccionada : $manana;
+                ?>
+                <div class="row g-2 mb-3">
+                    <div class="col-7">
+                        <label for="fecha_agenda" class="form-label small fw-semibold">Fecha</label>
+                        <input type="date" id="fecha_agenda" name="fecha_solo" class="form-control"
+                               min="<?= $manana ?>"
+                               value="<?= htmlspecialchars($fecha_default_agenda) ?>" required>
+                    </div>
+                    <div class="col-5">
+                        <label for="hora_agenda" class="form-label small fw-semibold">Hora (24h)</label>
+                        <?php
+                        $select_hora_id    = 'hora_agenda';
+                        $select_hora_valor = '09:00';
+                        require __DIR__ . '/../templatesReutilizables/select_hora.php';
+                        ?>
+                    </div>
                     <small class="text-muted">Las citas nuevas deben agendarse a partir de mañana.</small>
                 </div>
 

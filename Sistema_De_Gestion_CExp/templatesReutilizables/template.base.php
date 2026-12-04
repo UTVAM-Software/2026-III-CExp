@@ -1,7 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../config/sesion.php';
+iniciarSesionSegura();
 if (!defined('EN_PLANTILLA_BASE')) {
     define('EN_PLANTILLA_BASE', true);
 }
@@ -17,7 +16,7 @@ if (!defined('EN_PLANTILLA_BASE')) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Iconos de Bootstrap -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="../assets/css/citas.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars(assetUrl('../assets/css/citas.css')) ?>">
     <?php if (!empty($cargar_fullcalendar)): ?>
         <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
     <?php endif; ?>
@@ -45,8 +44,6 @@ if (!defined('EN_PLANTILLA_BASE')) {
                 <?php
                 if (!empty($vista) && file_exists($vista)) {
                     require $vista;
-                } elseif (isset($contenido_vista)) {
-                    echo $contenido_vista;
                 }
                 ?>
             </main>
@@ -56,7 +53,7 @@ if (!defined('EN_PLANTILLA_BASE')) {
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <?php foreach (array_filter(['../assets/js/app.js', $script_adicional ?? '']) as $src_js): ?>
-        <script src="<?= htmlspecialchars($src_js) ?>?v=<?= @filemtime(__DIR__ . '/' . $src_js) ?: '1' ?>"></script>
+        <script src="<?= htmlspecialchars(assetUrl($src_js)) ?>"></script>
     <?php endforeach; ?>
 </body>
 

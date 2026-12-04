@@ -77,7 +77,7 @@ $pestanas = [
                 </div>
 
                 <div class="col-auto ms-auto text-end">
-                    <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#crearUsuarioModal" id="btnNuevoUsuario">
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#modalUsuario" id="btnNuevoUsuario">
                         <i class="bi bi-person-plus me-1"></i>Nuevo Usuario
                     </button>
                 </div>
@@ -123,7 +123,7 @@ $pestanas = [
 
                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-3 me-1 btn-editar-usuario"
                                         data-bs-toggle="modal"
-                                        data-bs-target="#editarUsuarioModal"
+                                        data-bs-target="#modalUsuario"
                                         data-id="<?= (int)$u['id_usuario'] ?>"
                                         data-nombre="<?= htmlspecialchars($u['nombre_completo']) ?>"
                                         data-username="<?= htmlspecialchars($u['username']) ?>"
@@ -231,62 +231,14 @@ $pestanas = [
     </div>
 </section>
 
-<!-- EDITAR USUARIO -->
-<div class="modal fade" id="editarUsuarioModal" tabindex="-1" aria-labelledby="editarUsuarioLabel" aria-hidden="true">
+<!-- CREAR / EDITAR USUARIO (Modal único reutilizable) -->
+<div class="modal fade" id="modalUsuario" tabindex="-1" aria-labelledby="modalUsuarioLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content border-0 shadow" action="../controllers/usuarioController.php" method="POST">
             <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
             <header class="modal-header bg-primary-subtle border-0">
-                <h5 class="modal-title fw-bold text-primary-emphasis" id="editarUsuarioLabel">
-                    <i class="bi bi-person-gear me-2"></i>Editar Usuario
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </header>
-
-            <div class="modal-body p-4">
-                <input type="hidden" name="tipo_formulario" value="usuario">
-                <input type="hidden" name="id_usuario" id="id_usuario" value="">
-
-                <div class="mb-3">
-                    <label for="nombre_completo" class="form-label fw-semibold small">Nombre Completo</label>
-                    <input type="text" name="nombre_completo" id="nombre_completo" class="form-control" maxlength="60" placeholder="Ej. Dra. Samantha Samudio" required>
-                </div>
-
-                <div class="row g-3 mb-3">
-                    <div class="col-6">
-                        <label for="username" class="form-label fw-semibold small">Nombre de Usuario</label>
-                        <input type="text" name="username" id="username" class="form-control" maxlength="30" placeholder="Ej. ssamudio" required>
-                    </div>
-                    <div class="col-6">
-                        <label for="contrasena" class="form-label fw-semibold small">Contraseña</label>
-                        <input type="password" name="contrasena" id="contrasena" class="form-control" placeholder="••••••••">
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    <label for="email" class="form-label fw-semibold small">Correo Electrónico</label>
-                    <input type="email" name="email" id="email" class="form-control" maxlength="100" placeholder="correo@cexplus.com" required>
-                </div>
-
-                <!-- HEHE -->
-            </div>
-
-            <footer class="modal-footer border-0 pt-0 px-4 pb-4">
-                <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-primary rounded-3 px-4 fw-semibold">Guardar Usuario</button>
-            </footer>
-        </form>
-    </div>
-</div>
-
-<!-- CREAR USUARIO -->
- <div class="modal fade" id="crearUsuarioModal" tabindex="-1" aria-labelledby="crearUsuarioLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form class="modal-content border-0 shadow" action="../controllers/usuarioController.php" method="POST">
-            <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
-            <header class="modal-header bg-primary-subtle border-0">
-                <h5 class="modal-title fw-bold text-primary-emphasis" id="crearUsuarioLabel">
-                    <i class="bi bi-person-gear me-2"></i>Crear Usuario
+                <h5 class="modal-title fw-bold text-primary-emphasis" id="modalUsuarioLabel">
+                    <i class="bi bi-person-gear me-2"></i>Crear / Editar Usuario
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </header>
@@ -334,7 +286,6 @@ $pestanas = [
                         </select>
                     </div>
                 </div>
-
             </div>
 
             <footer class="modal-footer border-0 pt-0 px-4 pb-4">

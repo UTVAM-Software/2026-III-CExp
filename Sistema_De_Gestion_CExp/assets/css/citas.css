@@ -3,25 +3,11 @@
 .sidebar-item:hover:not(.active) { background-color: #e6f0fe; color: #0b1c36; }
 .doctor-avatar { width: 48px; height: 48px; min-width: 48px; }
 
-.main-content,
-main.col-md-9 {
-    background-color: #e6f0fe;
-    min-height: 100vh;
-}
-
 @media (min-width: 768px) {
-    body.app-layout {
-        overflow: hidden;
-    }
     #sidebar {
         height: 100vh;
         position: sticky;
         top: 0;
-    }
-    .main-content,
-    main.col-md-9 {
-        height: 100vh;
-        overflow-y: auto;
     }
 }
 

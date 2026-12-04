@@ -3,11 +3,12 @@ require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../models/consulta.php';
 require_once __DIR__ . '/../models/paciente.php';
+require_once __DIR__ . '/../models/medico.php';
 
 function obtenerModelosConsulta()
 {
     $db = (new Database())->getConnection();
-    return [new consulta($db), new paciente($db)];
+    return [new consulta($db), new paciente($db), new medico($db), $db];
 }
 
 function redirigirConsulta($id_paciente = 0, $tipo = '', $texto = '')
@@ -20,48 +21,65 @@ function redirigirConsulta($id_paciente = 0, $tipo = '', $texto = '')
 
 function obtenerDatosConsultas($id_paciente = 0, $id_cita = 0)
 {
-    [$consultaModel, $pacienteModel] = obtenerModelosConsulta();
+    [$consultaModel, $pacienteModel, $medicoModel, $db] = obtenerModelosConsulta();
+    $id_medico_sesion = obtenerIdMedicoSesion($db);
 
     $id_cita = (int)$id_cita;
-    $cita_seleccionada = $id_cita > 0 ? $consultaModel->obtenerCitaPorId($id_cita) : null;
+    $cita_seleccionada = $id_cita > 0 ? $consultaModel->obtenerCitaPorId($id_cita, $id_medico_sesion) : null;
 
     $id_paciente = (int)$id_paciente;
     if ($id_paciente <= 0 && $cita_seleccionada) {
         $id_paciente = (int)$cita_seleccionada['id_paciente'];
     }
 
+    $paciente_actual   = $id_paciente > 0 ? $pacienteModel->obtenerPorIdConMedico($id_paciente, $id_medico_sesion) : null;
+    $pacientes_activos = $pacienteModel->listarConFiltros('', $id_medico_sesion, '', true);
+    if ($paciente_actual) {
+        $ids_activos = array_column($pacientes_activos, 'id_paciente');
+        if (!in_array($paciente_actual['id_paciente'], $ids_activos)) {
+            $pacientes_activos[] = $paciente_actual;
+        }
+    }
+
     return [
-        'pacientes_lista'     => $pacienteModel->listarConFiltros(),
-        'medicos_lista'       => $pacienteModel->obtenerMedicos(),
-        'citas_pendientes'    => $consultaModel->obtenerCitasPendientes(),
+        'pacientes_lista'     => $pacientes_activos,
+        'medicos_lista'       => $medicoModel->listar($id_medico_sesion),
+        'citas_paciente'      => ($id_paciente > 0 && $paciente_actual) ? $consultaModel->obtenerCitasPorPaciente($id_paciente, $id_medico_sesion) : [],
         'cita_seleccionada'   => $cita_seleccionada,
-        'paciente_actual'     => $id_paciente > 0 ? $pacienteModel->obtenerPorIdConMedico($id_paciente) : null,
-        'consultas_recientes' => $consultaModel->obtenerConsultas(0, 15),
+        'paciente_actual'     => $paciente_actual,
+        'consultas_recientes' => $consultaModel->obtenerConsultas(0, 15, $id_medico_sesion),
     ];
 }
 
 function obtenerDatosHistorial($id_paciente = 0)
 {
-    [$consultaModel, $pacienteModel] = obtenerModelosConsulta();
+    [$consultaModel, $pacienteModel, , $db] = obtenerModelosConsulta();
+    $id_medico_sesion = obtenerIdMedicoSesion($db);
 
-    $pacientes_lista          = $pacienteModel->listarConFiltros();
-    $id_paciente_seleccionado = (int)$id_paciente;
+    $pacientes_lista          = $pacienteModel->listarConFiltros('', $id_medico_sesion);
+    $id_paciente_solicitado   = (int)$id_paciente;
+    $id_paciente_seleccionado = $id_paciente_solicitado;
 
     if ($id_paciente_seleccionado <= 0 && !empty($pacientes_lista)) {
         $id_paciente_seleccionado = (int)$pacientes_lista[0]['id_paciente'];
     }
 
+    $paciente_actual = $id_paciente_seleccionado > 0
+        ? $pacienteModel->obtenerPorIdConMedico($id_paciente_seleccionado, $id_medico_sesion)
+        : null;
+
     return [
         'pacientes_lista'          => $pacientes_lista,
-        'id_paciente_seleccionado' => $id_paciente_seleccionado,
-        'paciente_actual'          => $id_paciente_seleccionado > 0 ? $pacienteModel->obtenerPorIdConMedico($id_paciente_seleccionado) : null,
-        'antecedentes_paciente'    => $id_paciente_seleccionado > 0 ? $pacienteModel->obtenerAntecedentes($id_paciente_seleccionado) : [],
-        'historial_consultas'      => $id_paciente_seleccionado > 0 ? $consultaModel->obtenerConsultas($id_paciente_seleccionado, 50) : [],
+        'id_paciente_seleccionado' => $paciente_actual ? (int)$paciente_actual['id_paciente'] : 0,
+        'paciente_solicitado'      => $id_paciente_solicitado,
+        'paciente_actual'          => $paciente_actual,
+        'antecedentes_paciente'    => $paciente_actual ? $pacienteModel->obtenerAntecedentes((int)$paciente_actual['id_paciente']) : [],
+        'historial_consultas'      => $paciente_actual ? $consultaModel->obtenerConsultas((int)$paciente_actual['id_paciente'], 50, $id_medico_sesion) : [],
     ];
 }
 
 if (basename($_SERVER['PHP_SELF']) === 'consultaController.php') {
-    [$consultaModel] = obtenerModelosConsulta();
+    [$consultaModel, $pacienteModel, , $db] = obtenerModelosConsulta();
 
     if ($_SERVER["REQUEST_METHOD"] === "POST") {
         verificarCsrf();
@@ -70,16 +88,20 @@ if (basename($_SERVER['PHP_SELF']) === 'consultaController.php') {
 
         $fecha       = obtenerFechaHoraPost();
         $id_paciente = (int)($_POST['id_paciente'] ?? 0);
+        if ($id_paciente <= 0) {
+            redirigirConsulta(0, 'error', 'Debes seleccionar un paciente válido.');
+        }
 
-        $limites_signos = [
-            'temperatura'             => ['etiqueta' => 'Temperatura (°C)',         'min' => 34.0, 'max' => 43.0, 'entero' => false],
-            'saturacion_oxigeno'      => ['etiqueta' => 'Saturación O₂ (%)',        'min' => 50,   'max' => 100,  'entero' => true],
-            'frecuencia_respiratoria' => ['etiqueta' => 'Frecuencia Respiratoria',  'min' => 8,    'max' => 60,   'entero' => true],
-            'pulso_cardiaco'          => ['etiqueta' => 'Pulso Cardíaco (lpm)',     'min' => 30,   'max' => 220,  'entero' => true],
-        ];
+        $id_medico_sesion = obtenerIdMedicoSesion($db);
+        exigirPacienteDelMedico($pacienteModel, $id_paciente, $id_medico_sesion, '../views/consultas.php', 'No tienes permiso para registrar consultas a este paciente.');
+
+        $paciente_obj = $pacienteModel->obtenerPorIdConMedico($id_paciente, $id_medico_sesion);
+        if (!$paciente_obj || ($paciente_obj['estado'] ?? 'activo') !== 'activo') {
+            redirigirConsulta($id_paciente, 'error', 'No se pueden registrar consultas para un paciente inactivo o inexistente.');
+        }
 
         $signos_validados = [];
-        foreach ($limites_signos as $campo => $regla) {
+        foreach (consulta::LIMITES_SIGNOS as $campo => $regla) {
             $valor_raw = trim((string)($_POST[$campo] ?? ''));
             if ($valor_raw === '' || !is_numeric($valor_raw)) {
                 redirigirConsulta($id_paciente, 'error', "El campo {$regla['etiqueta']} debe ser un valor numérico válido.");
@@ -96,9 +118,17 @@ if (basename($_SERVER['PHP_SELF']) === 'consultaController.php') {
             redirigirConsulta($id_paciente, 'error', 'El diagnóstico debe tener entre 5 y 1000 caracteres.');
         }
 
+        $id_cita = (int)($_POST['id_cita'] ?? 0);
+        if ($id_cita > 0) {
+            $cita_asoc = $consultaModel->obtenerCitaPorId($id_cita, $id_medico_sesion);
+            if (!$cita_asoc || (int)$cita_asoc['id_paciente'] !== $id_paciente) {
+                redirigirConsulta($id_paciente, 'error', 'La cita asociada seleccionada no corresponde a este paciente.');
+            }
+        }
+
         $datos = [
             'id_paciente'             => $id_paciente,
-            'id_cita'                 => (int)($_POST['id_cita'] ?? 0),
+            'id_cita'                 => $id_cita,
             'fecha'                   => $fecha,
             'temperatura'             => $signos_validados['temperatura'],
             'saturacion_oxigeno'      => $signos_validados['saturacion_oxigeno'],
@@ -109,7 +139,7 @@ if (basename($_SERVER['PHP_SELF']) === 'consultaController.php') {
 
         $medicamentos = [];
         $nombres_med  = array_slice((array)($_POST['medicamento'] ?? []), 0, 4);
-        $limites_med  = ['medicamento' => 100, 'dosis' => 50, 'frecuencia' => 50, 'duracion' => 50];
+        $limites_med  = array_column(consulta::LIMITES_MEDICAMENTO, 'max', 'name');
 
         foreach ($nombres_med as $idx => $nombre_med) {
             $med = [

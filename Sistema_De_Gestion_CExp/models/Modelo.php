@@ -69,10 +69,18 @@ class Modelo
         }
     }
 
-    // Obtiene todos los registros de la tabla asociada.
-    public function all()
+    /**
+     * Agrega filtro de médico por alias de tabla cuando existe restricción de sesión (!== 0).
+     */
+    protected function filtroMedico($alias, $id_medico, &$conds, &$types, &$params)
     {
-        return $this->obtenerTodos("SELECT * FROM {$this->tabla}");
+        $id_medico = (int)$id_medico;
+        if ($id_medico !== 0) {
+            $prefijo  = $alias !== '' ? "{$alias}." : '';
+            $conds[]  = "{$prefijo}id_medico = ?";
+            $types   .= 'i';
+            $params[] = $id_medico;
+        }
     }
 
     /**

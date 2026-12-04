@@ -1,10 +1,7 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-$pagina_activa = $pagina_activa ?? '';
-$nombre_usuario_sesion = $_SESSION['nombre_completo'] ?? $_SESSION['username'] ?? 'Dra. Samantha Samudio';
-$rol_usuario_sesion    = $_SESSION['nombre_grupo'] ?? 'Médico General';
+$pagina_activa         = $pagina_activa ?? '';
+$nombre_usuario_sesion = $_SESSION['nombre_completo'] ?? $_SESSION['username'] ?? 'Usuario';
+$rol_usuario_sesion    = $_SESSION['nombre_grupo'] ?? 'Sin rol';
 ?>
 
 <aside class="col-3 col-lg-2 p-3 bg-white d-flex flex-column border-end shadow-sm" id="sidebar">
@@ -32,10 +29,12 @@ $rol_usuario_sesion    = $_SESSION['nombre_grupo'] ?? 'Médico General';
             <span class="fw-bold">Reportes</span>
         </a>
 
-        <a href="consultas.php" class="nav-link sidebar-item d-flex align-items-center p-3 <?= ($pagina_activa === 'consultas') ? 'active' : '' ?>">
-            <i class="bi bi-heart-pulse me-2"></i>
-            <span class="fw-bold">Consultas</span>
-        </a>
+        <?php if (tienePermiso('add_consultation')): ?>
+            <a href="consultas.php" class="nav-link sidebar-item d-flex align-items-center p-3 <?= ($pagina_activa === 'consultas') ? 'active' : '' ?>">
+                <i class="bi bi-heart-pulse me-2"></i>
+                <span class="fw-bold">Consultas</span>
+            </a>
+        <?php endif; ?>
 
         <a href="citas.php" class="nav-link sidebar-item d-flex align-items-center p-3 <?= ($pagina_activa === 'citas') ? 'active' : '' ?>">
             <i class="bi bi-calendar-check me-2"></i>
@@ -47,19 +46,14 @@ $rol_usuario_sesion    = $_SESSION['nombre_grupo'] ?? 'Médico General';
             <span class="fw-bold">Pacientes</span>
         </a>
 
-        <a href="historial.php" class="nav-link sidebar-item d-flex align-items-center p-3 <?= ($pagina_activa === 'historial') ? 'active' : '' ?>">
-            <i class="bi bi-clock-history me-2"></i>
-            <span class="fw-bold">Historial</span>
-        </a>
-
-        <?php if (!function_exists('tienePermiso') || tienePermiso('ver_agenda')): ?>
+        <?php if (tienePermiso('ver_agenda')): ?>
             <a href="agenda.php" class="nav-link sidebar-item d-flex align-items-center p-3 <?= ($pagina_activa === 'agenda') ? 'active' : '' ?>">
                 <i class="bi bi-journal-text me-2"></i>
                 <span class="fw-bold">Agenda</span>
             </a>
         <?php endif; ?>
 
-        <?php if ((function_exists('tienePermiso') && tienePermiso('add_roles')) || (int)($_SESSION['id_grupo'] ?? 0) === 1): ?>
+        <?php if (tienePermiso('add_roles')): ?>
             <a href="configuracion.php" class="nav-link sidebar-item d-flex align-items-center p-3 <?= ($pagina_activa === 'configuracion') ? 'active' : '' ?>">
                 <i class="bi bi-gear me-2"></i>
                 <span class="fw-bold">Configuración</span>
@@ -69,8 +63,11 @@ $rol_usuario_sesion    = $_SESSION['nombre_grupo'] ?? 'Médico General';
 
     <!-- Boton Cerrar sesion -->
     <footer class="mt-auto pt-3">
-        <a href="../controllers/logoutController.php" class="btn btn-danger w-100">
-            <i class="bi bi-box-arrow-right m-1"></i>Cerrar sesión
-        </a>
+        <form action="../controllers/logoutController.php" method="POST" class="m-0">
+            <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
+            <button type="submit" class="btn btn-danger w-100">
+                <i class="bi bi-box-arrow-right m-1"></i>Cerrar sesión
+            </button>
+        </form>
     </footer>
 </aside>

@@ -29,17 +29,27 @@
     </div>
     <div class="col-4">
         <label for="pac_medico" class="form-label fw-semibold small">Médico Asignado</label>
+        <?php $solo_un_medico = count($medicos_lista) === 1; ?>
         <select name="id_medico" id="pac_medico" class="form-select campo-medico-req" required>
-            <option value="" selected disabled>Selecciona un médico...</option>
+            <option value="" <?= $solo_un_medico ? '' : 'selected' ?> disabled>Selecciona un médico...</option>
             <?php foreach ($medicos_lista as $m): ?>
-                <option value="<?= (int)$m['id_medico'] ?>"><?= htmlspecialchars($m['nombre_completo']) ?></option>
+                <option value="<?= (int)$m['id_medico'] ?>" <?= $solo_un_medico ? 'selected' : '' ?>><?= htmlspecialchars($m['nombre_completo']) ?></option>
             <?php endforeach; ?>
         </select>
         <div class="invalid-feedback"></div>
     </div>
 </div>
 
-<div class="mb-2">
-    <label for="pac_alergia" class="form-label fw-semibold small">Alergias Conocidas</label>
-    <textarea name="alergia" id="pac_alergia" class="form-control" rows="2" placeholder="Ej. Penicilina, polen, sulfas... (Dejar en blanco si no presenta alergias)"></textarea>
+<div class="row g-3 mb-2">
+    <div class="col-8">
+        <label for="pac_alergia" class="form-label fw-semibold small">Alergias Conocidas</label>
+        <textarea name="alergia" id="pac_alergia" class="form-control" rows="2" placeholder="Ej. Penicilina, polen, sulfas... (Dejar en blanco si no presenta alergias)"></textarea>
+    </div>
+    <div class="col-4">
+        <label for="pac_estado" class="form-label fw-semibold small">Estado del Paciente</label>
+        <select name="estado" id="pac_estado" class="form-select">
+            <option value="activo" selected>Activo</option>
+            <option value="inactivo">Inactivo</option>
+        </select>
+    </div>
 </div>

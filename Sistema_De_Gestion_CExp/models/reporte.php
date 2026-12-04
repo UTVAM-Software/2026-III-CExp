@@ -6,51 +6,79 @@ class reporte extends Modelo
     protected $tabla = 'cita';
     protected $pk = 'id_cita';
 
-    // metodo generico para contar 
-    private function contar($tabla, $where = '')
+    private function contarPorMedico($sqlBase, $aliasMedico, $condsBase, $id_medico)
     {
-        $query = "SELECT COUNT(*) AS total FROM {$tabla}" . ($where ? " WHERE {$where}" : '');
-        $fila  = $this->ejecutar($query)->get_result()->fetch_assoc();
-        return (int) ($fila['total'] ?? 0);
+        $conds  = $condsBase;
+        $types  = '';
+        $params = [];
+        $this->filtroMedico($aliasMedico, $id_medico, $conds, $types, $params);
+        $where  = !empty($conds) ? ' WHERE ' . implode(' AND ', $conds) : '';
+        $fila   = $this->obtenerUno($sqlBase . $where, $types, $params);
+        return (int)($fila['total'] ?? 0);
     }
 
-    // Contar total de pacientes registrados
-    public function contarPacientes()
+    public function contarPacientes($id_medico = 0)
     {
-        return $this->contar('paciente');
+        return $this->contarPorMedico(
+            "SELECT COUNT(*) AS total FROM paciente p",
+            'p',
+            ["p.estado = 'activo'"],
+            $id_medico
+        );
     }
 
-    // Contar citas pendientes (programadas o confirmadas)
-    public function contarCitasPendientes()
+    public function contarCitasPendientes($id_medico = 0)
     {
-        return $this->contar('cita', "estado IN ('programada', 'confirmada')");
+        return $this->contarPorMedico(
+            "SELECT COUNT(*) AS total FROM cita c INNER JOIN paciente p ON c.id_paciente = p.id_paciente",
+            'p',
+            ["c.estado IN ('programada', 'confirmada')"],
+            $id_medico
+        );
     }
 
-    // Contar consultas realizadas
-    public function contarConsultas()
+    public function contarConsultas($id_medico = 0)
     {
-        return $this->contar('consulta');
+        return $this->contarPorMedico(
+            "SELECT COUNT(*) AS total FROM consulta c INNER JOIN paciente p ON c.id_paciente = p.id_paciente",
+            'p',
+            [],
+            $id_medico
+        );
     }
 
-    // Calcular tasa de asistencia (% de citas que NO fueron canceladas sobre el total)
-    public function calcularTasaAsistencia()
+    public function calcularTasaAsistencia($id_medico = 0)
     {
-        $query = "SELECT COUNT(*) AS total,SUM(CASE WHEN estado != 'cancelada' THEN 1 ELSE 0 END) AS asistidas FROM cita";
-        $stmt = $this->ejecutar($query);
-        $resultado = $stmt->get_result();
-        $fila = $resultado->fetch_assoc();
+        $conds  = [];
+        $types  = '';
+        $params = [];
+        $this->filtroMedico('p', $id_medico, $conds, $types, $params);
+        $where  = !empty($conds) ? ' WHERE ' . implode(' AND ', $conds) : '';
 
-        $total = (int) ($fila['total'] ?? 0);
+        $fila = $this->obtenerUno(
+            "SELECT COUNT(*) AS total, SUM(CASE WHEN c.estado != 'cancelada' THEN 1 ELSE 0 END) AS asistidas
+             FROM cita c INNER JOIN paciente p ON c.id_paciente = p.id_paciente{$where}",
+            $types,
+            $params
+        );
+
+        $total = (int)($fila['total'] ?? 0);
         if ($total === 0) {
             return 0.0;
         }
-        $asistidas = (int) ($fila['asistidas'] ?? 0);
-        return round(($asistidas / $total) * 100, 1);
+        return round((((int)($fila['asistidas'] ?? 0)) / $total) * 100, 1);
     }
 
-    // obtiene las proximas citas y las muestra en el dashboard
-    public function obtenerProximasCitas($limite = 4)
+    public function obtenerProximasCitas($limite = 4, $id_medico = 0)
     {
+        $conds  = ["c.estado IN ('programada', 'confirmada')"];
+        $types  = '';
+        $params = [];
+        $this->filtroMedico('p', $id_medico, $conds, $types, $params);
+        $where    = 'WHERE ' . implode(' AND ', $conds);
+        $types   .= 'i';
+        $params[] = (int)$limite;
+
         $query = "SELECT
                     c.id_cita,
                     c.id_paciente,
@@ -62,40 +90,49 @@ class reporte extends Modelo
                 FROM cita c
                 INNER JOIN paciente p ON c.id_paciente = p.id_paciente
                 INNER JOIN medico m ON p.id_medico = m.id_medico
-                WHERE c.estado IN ('programada', 'confirmada')
+                {$where}
                 ORDER BY c.fecha ASC
                 LIMIT ?";
 
-        $stmt = $this->ejecutar($query, 'i', [(int) $limite]);
-        $resultado = $stmt->get_result();
-        return $resultado ? $resultado->fetch_all(MYSQLI_ASSOC) : [];
+        return $this->obtenerTodos($query, $types, $params);
     }
 
-     
-
-    public function obtenerTendenciaSemestral($meses = 6)// obtiene la tendencia de citas realizdas o citas agendadas,y las grafica
+    public function obtenerTendenciaSemestral($meses = 6, $id_medico = 0)
     {
-        $meses = max(1, (int) $meses);
-        $nombres = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-        $inicio = (new DateTimeImmutable('first day of this month'))->modify('-' . ($meses - 1) . ' months');
+        $meses        = max(1, (int)$meses);
+        $nombres      = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+        $inicio       = (new DateTimeImmutable('first day of this month'))->modify('-' . ($meses - 1) . ' months');
         $fecha_inicio = $inicio->format('Y-m-01 00:00:00');
 
-        $etiquetas = [];
+        $etiquetas  = [];
         $claves_mes = [];
-        $series = ['consultas' => array_fill(0, $meses, 0), 'citas' => array_fill(0, $meses, 0)];
+        $series     = ['consultas' => array_fill(0, $meses, 0), 'citas' => array_fill(0, $meses, 0)];
 
         for ($i = 0; $i < $meses; $i++) {
             $mes = $inicio->modify("+{$i} months");
-            $etiquetas[] = $nombres[(int) $mes->format('n')];
+            $etiquetas[] = $nombres[(int)$mes->format('n')];
             $claves_mes[$mes->format('Y-m')] = $i;
         }
 
         foreach (['consultas' => 'consulta', 'citas' => 'cita'] as $clave => $tabla) {
-            $query = "SELECT DATE_FORMAT(fecha, '%Y-%m') AS ym, COUNT(*) AS total FROM {$tabla} WHERE fecha >= ? GROUP BY ym";
-            $resultado = $this->ejecutar($query, 's', [$fecha_inicio])->get_result();
-            while ($resultado && ($fila = $resultado->fetch_assoc())) {
+            $conds  = ['t.fecha >= ?'];
+            $types  = 's';
+            $params = [$fecha_inicio];
+            $this->filtroMedico('p', $id_medico, $conds, $types, $params);
+            $where  = 'WHERE ' . implode(' AND ', $conds);
+
+            $filas = $this->obtenerTodos(
+                "SELECT DATE_FORMAT(t.fecha, '%Y-%m') AS ym, COUNT(*) AS total
+                 FROM {$tabla} t
+                 INNER JOIN paciente p ON t.id_paciente = p.id_paciente
+                 {$where}
+                 GROUP BY ym",
+                $types,
+                $params
+            );
+            foreach ($filas as $fila) {
                 if (isset($claves_mes[$fila['ym']])) {
-                    $series[$clave][$claves_mes[$fila['ym']]] = (int) $fila['total'];
+                    $series[$clave][$claves_mes[$fila['ym']]] = (int)$fila['total'];
                 }
             }
         }
